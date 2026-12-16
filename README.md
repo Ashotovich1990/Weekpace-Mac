@@ -2,7 +2,7 @@
 
 **Ship more before your AI plans reset.**
 
-Weekpace is a native Mac app for people who use Codex, Claude Code or Gemini through Google Antigravity CLI. See how much of each plan you’ve used, when it resets and which plan has the most room for your next task.
+Weekpace is a native Mac app for people who use Codex, Claude Code or Gemini through Google Antigravity CLI. See how much of each plan you’ve used, when it resets and which plan to use first to make the most of your weekly allowances.
 
 ## Install with an AI agent
 
@@ -60,11 +60,14 @@ Select the tools you want to track and click **Open dashboard**. You can change 
 | Claude | Sign in to Claude Code in a project you trust under your home directory, such as `~/Projects/example`. Keep trust limited to the project. Weekpace uses an already trusted subfolder to read the English [`/usage` panel](https://code.claude.com/docs/en/commands). |
 | Gemini | Sign in to Google Antigravity CLI 1.5.22 or later with a Google account. Confirm [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/) shows a Gemini weekly limit. API-key sign-in and the separate `gemini` executable are unsupported. |
 
+If a tool works in Terminal but Weekpace says **CLI not found**, check the [supported install locations](docs/usage.md#when-weekpace-cannot-find-a-cli).
+
 ## Make sense of the week
 
 <img align="right" width="262" src="docs/images/Menu.png" alt="Weekpace menu bar popover with example usage percentages">
 
 - **Follow the tick.** It marks how much of the week has passed. The 24-hour target spreads the rest of the allowance over the remaining time.
+- **Check short limits before a long task.** Weekpace ranks plans by unused weekly percentage points per hour until reset. A nearly full plan can rank first if its reset is close.
 - **Open a plan.** Compare the five-hour limit, model limits and recent pace when available. If a reading drops, check whether the reset time changed.
 - **Explore local usage.** Filter by provider, exclude cache reads or show output only. Choose **Folders & weeks** to see where the tokens went.
 - **Close the window.** The menu bar stays active. Press ⌘R to refresh or ⌘, for Settings.

@@ -54,8 +54,8 @@ func boardForPreview() -> Board {
 }
 @Test func formattingProtectsSmallValuesAndTimeAtBoundaries() {
     #expect(Display.number(0) == "0")
-    #expect(Display.number(459_460_000) == "459.5M")
-    #expect(Display.number(1_452_000_000) == "1.45B")
+    #expect(Display.number(459_460_000) == 459.5.formatted() + "M")
+    #expect(Display.number(1_452_000_000) == 1.45.formatted() + "B")
     #expect(Display.number(999_999) == "1M")
     #expect(Display.percent(0.01) == "<1%")
     #expect(Display.percent(99.99) != "100%")

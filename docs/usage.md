@@ -17,9 +17,22 @@ Use **Settings → Providers** to enable or disable tools later. To switch from 
 
 ![First launch with Codex and Claude detected and Gemini turned off](images/Welcome.png)
 
+## When Weekpace cannot find a CLI
+
+Weekpace looks for executables named `codex`, `claude` and `agy`. It checks these folders in order.
+
+1. `~/.local/bin`, `~/.npm-global/bin`, `~/.volta/bin`, `~/.bun/bin`
+2. `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`
+
+Run `command -v claude` in Terminal, substituting `codex` or `agy` as needed. Compare the result with this list. A shell alias or a tool installed only inside a version manager such as `nvm` can work in Terminal and still be missing in Weekpace. A launcher that depends on `node` also needs to find it in these folders. When you install or update a CLI, use its supported installer and reopen Weekpace. You can use local counts without signing in to a new service.
+
+For Claude, Weekpace selects the shortest previously trusted project path under your home folder. Keep trust limited to projects you recognize. An agent installing Weekpace should leave project trust and any macOS permission prompts to you.
+
 ## Reading the numbers
 
-Weekpace prioritizes the usable plan with the most unused percentage points per hour. On a provider card you can compare the rate needed until reset with your recent pace. For example, 40 percentage points left and 24 hours remaining means a target of 1.7 points per hour. Weekpace does not run work for you or buy additional usage.
+Weekpace divides each plan's unused weekly percentage points by its hours until reset. A plan with 6% left and 2 hours to go ranks ahead of a plan with 80% left and 100 hours to go (3 versus 0.8 points per hour). That ranking helps you use expiring allowance. Before a long task, check the five-hour and model limits too. A short window at 95% can still leave its plan in first place. At 100% it pauses the target.
+
+Open a provider card to compare the rate needed until reset with your recent pace. Weekpace does not run work for you or buy additional usage.
 
 **Projected at weekly pace** estimates the final percentage using the average rate since the week began. It appears after six hours. **Projected at recent pace** uses the rate between the latest reading and the oldest compatible reading from the past three hours, at least an hour apart. Both projections assume the rate holds until reset and stop at 100%. Rounded provider percentages can make short-term estimates jump. Equal readings show “No visible change” without a recent projection.
 
