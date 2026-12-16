@@ -21,8 +21,54 @@ private struct FileState {
     var folder: String?
     var rollout: UUID?
     var hasRecords = false
+    var counters = CodexCounters()
     var previousTotal: Int?
     var previousTokens = Tokens()
+}
+
+/// Older counters can precede their per-response records, including across appends.
+/// Match only within this rollout. Cache details can differ between the two formats.
+private struct CodexCounters {
+    private var identified: [String: String] = [:]
+    // Index existing requests by whole second so a resumed session never needs
+    // to rescan the entire history, even if many requests have identical usage.
+    private var anonymous: [TimeInterval: [Int]] = [:]
+    private(set) var replacements: [String: String] = [:]
+
+    mutating func remember(_ key: String, date: Date, index: Int, id: String?) {
+        if let id {
+            identified[id] = key
+        } else {
+            anonymous[date.timeIntervalSinceReferenceDate.rounded(.down), default: []].append(index)
+        }
+    }
+
+    mutating func reconcile(_ key: String, _ response: Request, id: String?, in requests: [(String, Request)]) {
+        guard replacements[key] == nil else { return }
+        if let id, let counter = identified.removeValue(forKey: id) {
+            replacements[key] = counter
+            return
+        }
+        guard !anonymous.isEmpty else { return }
+        // Equal total and output imply equal input including cache reads and writes.
+        let second = response.date.timeIntervalSinceReferenceDate.rounded(.down)
+        var match: (bucket: TimeInterval, position: Int, distance: TimeInterval)?
+        for bucket in [second, second - 1, second + 1] {
+            guard let entries = anonymous[bucket] else { continue }
+            for (position, index) in entries.enumerated() {
+                let event = requests[index].1
+                let distance = abs(response.date.timeIntervalSince(event.date))
+                guard distance <= 1, distance < (match?.distance ?? .infinity),
+                      event.tokens.total == response.tokens.total, event.tokens.output == response.tokens.output,
+                      event.model == "Unknown" || response.model == "Unknown" || event.model == response.model,
+                      event.folder == nil || response.folder == nil || event.folder == response.folder else { continue }
+                match = (bucket, position, distance)
+            }
+        }
+        guard let match, let index = anonymous[match.bucket]?.remove(at: match.position) else { return }
+        replacements[key] = requests[index].0
+        if anonymous[match.bucket]?.isEmpty == true { anonymous[match.bucket] = nil }
+    }
 }
 
 private extension Tokens {
@@ -71,6 +117,7 @@ public final class LogStore {
         var result = ScanResult()
         var active: Set<URL> = []
         var unique: [String: Request] = [:]
+        var replacements: [(key: String, value: String)] = []
         var present = Set<Provider>()
         var anonymous: [String: [URL]] = [:]
         let roots: [(Provider, URL, Bool)] = [
@@ -121,6 +168,7 @@ public final class LogStore {
                        week.reset > now, reading.observed <= now, reading.observed > (result.codexLimit?.observed ?? .distantPast) {
                         result.codexLimit = reading
                     }
+                    replacements.append(contentsOf: source.counters.replacements)
                     for (key, request) in source.requests where request.date >= cutoff && request.date <= now {
                         if let previous = unique[key] {
                             if previous.tokens.total > request.tokens.total ||
@@ -133,6 +181,11 @@ public final class LogStore {
             if error { result.errors.insert(provider) }
         }
         index = index.filter { active.contains($0.key) }
+        // An archived prefix may still contain just the old counter. Reconcile after
+        // merging all files, and only if the response is in the current time range.
+        for (record, counter) in replacements where unique[record] != nil {
+            unique[counter] = nil
+        }
         result.missing = Set(roots.map { $0.0 }).intersection(selected).subtracting(present)
         var requests = Array(unique.values)
         if let geminiRoot, selected.contains(.gemini) {
@@ -225,16 +278,23 @@ public final class LogStore {
                             inWindow: Bool) {
         guard let payload = json["payload"] as? JSON else { return }
         let model = payload["model"] as? String ?? "Unknown"
+        func responseID(_ source: JSON) -> String? {
+            guard let id = (source["response_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !id.isEmpty else { return nil }
+            return id
+        }
         switch json["type"] as? String {
         case "token_usage_record":
             guard let usage = payload["usage"] as? JSON else { return }
+            let tokens = Tokens(usage, provider: .codex)
+            guard tokens.total > 0 else { return }
             state.hasRecords = true
             guard inWindow else { return }
-            let key = payload["response_id"] as? String ?? fallback
-            let tokens = Tokens(usage, provider: .codex)
-            if tokens.total > 0 {
-                state.requests.append(("c-" + key, Request(.codex, date, model, tokens, folder: state.folder)))
-            }
+            let id = responseID(payload)
+            let key = "c-" + (id ?? fallback)
+            let request = Request(.codex, date, model, tokens, folder: state.folder)
+            state.counters.reconcile(key, request, id: id, in: state.requests)
+            state.requests.append((key, request))
         case "event_msg":
             guard payload["type"] as? String == "token_count" else { return }
             if inWindow, let rate = payload["rate_limits"] as? JSON,
@@ -265,7 +325,10 @@ public final class LogStore {
                 } else {
                     key = fallback
                 }
-                state.requests.append(("legacy-" + key, Request(.codex, date, model, tokens, folder: state.folder)))
+                let request = Request(.codex, date, model, tokens, folder: state.folder)
+                let id = responseID(payload) ?? responseID(info)
+                state.counters.remember("legacy-" + key, date: date, index: state.requests.count, id: id)
+                state.requests.append(("legacy-" + key, request))
             }
         default: break
         }

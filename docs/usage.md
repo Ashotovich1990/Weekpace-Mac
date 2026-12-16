@@ -21,12 +21,17 @@ Use **Settings → Providers** to enable or disable tools later. To switch from 
 
 Weekpace looks for executables named `codex`, `claude` and `agy`. It checks these folders in order.
 
-1. `~/.local/bin`, `~/.npm-global/bin`, `~/.volta/bin`, `~/.bun/bin`
-2. `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`
+1. User installs in `~/.local/bin`, `~/.npm-global/bin`, `~/.volta/bin`, `~/.bun/bin`, `~/Library/pnpm` and `~/.local/share/pnpm`.
+2. Node versions in `~/.nvm/versions/node` and `~/.config/nvm/versions/node`.
+3. The `node-versions` folders in `~/.local/share/fnm`, `~/Library/Application Support/fnm` and `~/.fnm`.
+4. Node versions in `~/.local/share/mise/installs/node` and `~/.asdf/installs/nodejs`.
+5. System locations in `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`.
 
-Run `command -v claude` in Terminal, substituting `codex` or `agy` as needed. Compare the result with this list. A shell alias or a tool installed only inside a version manager such as `nvm` can work in Terminal and still be missing in Weekpace. A launcher that depends on `node` also needs to find it in these folders. When you install or update a CLI, use its supported installer and reopen Weekpace. You can use local counts without signing in to a new service.
+Inside a version manager, Weekpace searches numeric versions from newest to oldest. A numeric nvm default such as `22` gives matching versions priority. Weekpace skips symbolic aliases such as `lts/*`. It puts the selected tool’s own folder first when looking for a runtime such as Node.
 
-For Claude, Weekpace selects the shortest previously trusted project path under your home folder. Keep trust limited to projects you recognize. An agent installing Weekpace should leave project trust and any macOS permission prompts to you.
+Run `command -v claude` in Terminal, substituting `codex` or `agy` as needed. Compare the result with this list. Weekpace does not load your shell configuration or run a version manager. Shell aliases and custom install paths can still be missing. Use the tool’s supported installer and reopen Weekpace after a change.
+
+For Claude, Weekpace uses a previously trusted project under your home folder. It prefers projects outside Desktop, Documents, Downloads and common cloud storage folders, then tries shorter paths first. Only trust projects you recognize. Leave any macOS permission prompts and project trust choices to the user.
 
 ## Reading the numbers
 
@@ -36,7 +41,7 @@ Open a provider card to compare the rate needed until reset with your recent pac
 
 **Projected at weekly pace** estimates the final percentage using the average rate since the week began. It appears after six hours. **Projected at recent pace** uses the rate between the latest reading and the oldest compatible reading from the past three hours, at least an hour apart. Both projections assume the rate holds until reset and stop at 100%. Rounded provider percentages can make short-term estimates jump. Equal readings show “No visible change” without a recent projection.
 
-The recent comparison uses the same provider, source, meter and reset time. A reset change or a decrease in usage starts a new comparison for that source. The app keeps the short history in memory and can use the last saved reading when it restarts. Refresh frequency is unchanged. If you switch accounts with the same reset time, the provider data may look continuous.
+The recent comparison uses the same provider, source, meter and reset time. A reset change or a decrease in usage starts a new comparison for that source. The app keeps the short history in memory and can use the last saved reading when it restarts. Refresh frequency is unchanged. An explicit sign-out clears the recent comparison. If you switch accounts with the same reset time between checks, the provider data may look continuous.
 
 **Weekly percentages** come from the signed-in tools. Codex uses the [app server rate-limit method](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt) and recent Codex session events. Claude Code uses the [built-in usage panel](https://code.claude.com/docs/en/commands) in an ephemeral terminal session. Gemini uses [Google’s quota command](https://antigravity.google/docs/cli/commands/usage/). The dashboard does not infer a fixed token allowance from those percentages.
 
@@ -46,7 +51,9 @@ The recent comparison uses the same provider, source, meter and reset time. A re
 
 **Previous periods** count back in seven-day steps from the start of the current provider week. Without a valid weekly reset, the comparison starts with the last seven days. Earlier periods show local tokens only. Historical plan percentages and reset changes cannot be reconstructed from these logs.
 
-For the selected providers, the reader looks in `~/.codex/sessions`, `~/.codex/archived_sessions` and `~/.claude/projects`, including nested agent logs. Modern Codex response records take priority over mirrored counters. Older cumulative counters use the session ID, timestamp and total to recognize an archived copy of the same activity. Without an ID, Weekpace recognizes a byte-for-byte archive copy with the same filename. Archive-only activity is still shown. Claude message IDs identify repeated response blocks. The app treats cached input and reasoning as subsets when the corresponding totals already include them.
+For the selected providers, the reader looks in `~/.codex/sessions`, `~/.codex/archived_sessions` and `~/.claude/projects`, including nested agent logs. Modern Codex response records take priority over mirrored counters. If a counter appears first, Weekpace pairs it with a response in the same file by response ID. For a counter without an ID, it looks for matching input and output counts within one second and skips conflicting model or folder names. This fallback is an estimate. Separate requests with identical counts close together can look alike.
+
+Older cumulative counters use the session ID, timestamp and total to recognize an archived copy of the same activity. Without an ID, Weekpace recognizes a byte-for-byte archive copy with the same filename. Archive-only activity is still shown. Claude message IDs identify repeated response blocks. The app treats cached input and reasoning as subsets when the corresponding totals already include them.
 
 **Model limits** overlap with the account limit. For example, using Fable counts toward both Fable and Claude overall. Each weekly target uses its own reset clock. When a model limit reaches 100% and the account still has room, the app points out that other models may remain available. It suppresses the target when a reading is stale, the overall week is exhausted, or a short-term limit blocks the plan. A 5-hour window shows its remaining share and reset time.
 
@@ -82,10 +89,14 @@ A last observation can precede the end of the week. If the app was closed or the
 
 Weekpace checks local files about once a minute while open and less often when closed. The app checks account limits approximately every 15 minutes while open and every 30 minutes in the background. Turn automatic limit checks off in Settings for manual checks only. The local file reader remains active.
 
-Weekpace stores settings, the most recent limit readings and any optional weekly history in its macOS preferences. It reads session files locally and keeps the working token index in memory. It does not copy chat text into a database, inspect login secrets, modify CLI settings or send model prompts. The CLIs use their own signed-in sessions and may contact their providers.
+Weekpace stores settings, the most recent limit readings, the names of providers that reported a sign-out and any optional weekly history in its macOS preferences. It reads session files locally and keeps the working token index in memory. It does not copy chat text into a database, inspect login secrets, modify CLI settings or send model prompts. The CLIs use their own signed-in sessions and may contact their providers.
 
 For Claude, Weekpace reads project trust flags from `~/.claude.json` to choose an already trusted working folder. It runs in safe mode, disables project tools and uses [Claude Code’s temporary-session option](https://code.claude.com/docs/en/env-vars) to avoid adding refreshes to prompt history. It will not approve a trust prompt. The terminal reader expects the English usage screen and can require an update if the CLI changes that screen.
 
-Weekpace waits for the usage panel to settle. If a visible limit is missing its percentage or reset time, Weekpace keeps the previous reading and excludes it from recommendations after a failed refresh. When a clock change repeats a local time, Weekpace uses the next matching instant within that limit’s window. A missing hour leaves the panel unreadable until the CLI provides a valid time.
+Weekpace waits for the Claude usage panel to settle. An unused session or model allowance can lack a running clock. Weekpace can still show a valid weekly reading and omits the idle meter until there is a reset to display. This also applies to a fully unused five-hour Gemini window. An incomplete active window fails the check. A malformed Codex weekly window leaves the last good reading in place. A valid reply with no weekly allowance can show just a shorter limit.
+
+When a CLI explicitly asks you to sign in, Weekpace marks the saved reading as **Last known**. It skips targets, recommendations and new history entries for that provider, even after a restart. A recent Codex session can supply a reading during a timeout, but only a successful account check clears a sign-out. Sign in through the CLI and press **⌘R**. With automatic checks enabled, Weekpace retries on launch.
+
+When a clock change repeats a local time, Weekpace uses the next matching instant within that limit’s window. A missing hour leaves the panel unreadable until the CLI provides a valid time.
 
 If the dashboard shows a last-known reading, check its time in the detail view. Stale readings are excluded from prioritization. Once a weekly limit expires, the dashboard shows seven days of local activity until it gets a new reset. Check sign-in in the affected CLI and press **⌘R** to retry.

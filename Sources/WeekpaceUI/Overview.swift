@@ -79,7 +79,7 @@ struct Overview: View {
                     .foregroundStyle(Color.secondaryInk)
             }.lineLimit(1).font(.system(size: 13))
                 .help("This plan has the most weekly allowance left per hour until reset.")
-        } else if !ui.busy && board.reports.allSatisfy({ $0.weekly?.used == 100 }) {
+        } else if !ui.busy && board.allWeeklyLimitsReached {
             Label("All weekly limits reached", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(Color.positive).fontWeight(.medium)
         } else {

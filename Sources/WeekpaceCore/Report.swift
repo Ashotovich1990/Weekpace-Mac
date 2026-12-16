@@ -49,7 +49,10 @@ public struct Report: Identifiable {
         extras = (recent?.extras ?? []).filter { Pace.calculate($0, now: now) != nil }
         blocked = extras.contains { $0.seconds < 604800 && $0.used >= 100 }
         if let recent {
-            stale = now.timeIntervalSince(recent.observed) > 1800 || (issue != nil && recent.origin != .codexLog)
+            // A recent log can bridge a timeout, but cannot prove that a signed-out
+            // account is usable again.
+            stale = issue == .signedOut || now.timeIntervalSince(recent.observed) > 1800
+                || (issue != nil && recent.origin != .codexLog)
         }
         let from = weekly?.start ?? now.addingTimeInterval(-604800)
         start = from

@@ -31,6 +31,9 @@ struct Board {
         else { return nil }
         return change
     }
+    var allWeeklyLimitsReached: Bool {
+        !reports.isEmpty && reports.allSatisfy { !$0.stale && $0.weekly?.used == 100 }
+    }
     var menuTitle: String {
         reports.map { r in
             guard let meter = r.weekly else { return "—" }
@@ -101,12 +104,18 @@ final class Dashboard: ObservableObject {
         let savedReadings = preferences.data(forKey: "latest")
             .flatMap { try? JSONDecoder().decode([Provider:Reading].self, from: $0) } ?? [:]
         live = savedReadings
-        attempts = savedReadings.mapValues(\.observed)
+        // Remember only the provider name. A stale saved reading must not regain
+        // eligibility on launch, or suppress the first automatic sign-in check.
+        let signedOut = Set((preferences.stringArray(forKey: "signedOutProviders") ?? [])
+            .compactMap(Provider.init(rawValue:)))
+        let restoredIssues = Dictionary(uniqueKeysWithValues: signedOut.map { ($0, LimitIssue.signedOut) })
+        issues = restoredIssues
+        attempts = savedReadings.filter { !signedOut.contains($0.key) }.mapValues(\.observed)
         let now = Date()
         let remember = preferences.bool(forKey: "keepWeeks")
         keepWeeks = remember
         weekHistory = WeekHistory(data: remember ? preferences.data(forKey: "weeklyChecks") : nil, now: now)
-        board = Board(now: now, data: nil, live: savedReadings, selected: initial)
+        board = Board(now: now, data: nil, live: savedReadings, issues: restoredIssues, selected: initial)
         updateWeeks(cleanup: true)
     }
     /// Called by the app delegate before the first automatic refresh.
@@ -182,12 +191,20 @@ extension Dashboard {
     func accept(_ result: Result<Reading,LimitIssue>, for provider: Provider) {
         checking.remove(provider)
         guard selected.contains(provider) else { return }
+        let wasSignedOut = issues[provider] == .signedOut
         switch result {
         case .success(let reading):
+            guard reading.origin.provider == provider && reading.origin != .codexLog else { return }
             live[provider] = reading
             issues[provider] = nil
             if let encoded = try? JSONEncoder().encode(live) { preferences.set(encoded, forKey: "latest") }
-        case .failure(let error): issues[provider] = error
+        case .failure(let error):
+            if !wasSignedOut { issues[provider] = error }
+        }
+        if wasSignedOut != (issues[provider] == .signedOut) {
+            let names = Provider.allCases.filter { issues[$0] == .signedOut }.map(\.rawValue)
+            if names.isEmpty { preferences.removeObject(forKey: "signedOutProviders") }
+            else { preferences.set(names, forKey: "signedOutProviders") }
         }
         updateBoard()
     }

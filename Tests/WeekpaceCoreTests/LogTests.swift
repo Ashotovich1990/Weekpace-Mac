@@ -76,10 +76,49 @@ private let claudeLine = #"{"timestamp":"2026-12-12T19:45:00Z","message":{"id":"
 }
 @Test func legacySnapshotsContributeOncePerAdvanceAndStopWhenRecordsStart() throws {
     let logs = try Logs()
-    try logs.write(logs.codex, event, event, record, event)
+    let previous = event.replacingOccurrences(of: "19:45:00", with: "19:43:00")
+    try logs.write(logs.codex, previous, previous, record, event)
     let data = logs.store.scan(now: now)
     #expect(data.ledger.requests.count == 2)
     #expect(data.ledger.totals(.codex, from: .distantPast, until: now).total == 244)
+}
+
+@Test func reversedMirrorsKeepTheModernBreakdownAndTheLatestQuota() throws {
+    for lines in [[event, record], [event, event, record, event], [record, event], [event, record, record]] {
+        let logs = try Logs()
+        try logs.write(logs.codex, lines.joined(separator: "\n"))
+        let scan = logs.store.scan(now: now)
+        #expect(scan.ledger.requests.map(\.tokens) == [Tokens(input: 10, writes: 7, reads: 83, output: 22)])
+        #expect(scan.ledger.requests.first?.model == "gpt-a")
+        #expect(scan.codexLimit?.weekly?.used == 52)
+    }
+}
+
+@Test func appendedModernRecordReplacesOnlyItsOwnMirrorEvenWithAnArchivedPrefix() throws {
+    let logs = try Logs()
+    let session = #"{"type":"session_meta","payload":{"id":"\#(UUID().uuidString)"}}"#
+    let archive = logs.store.codex.appendingPathComponent("archived_sessions/copied.jsonl")
+    let first = cumulative("2026-12-12T19:43:00Z", input: 9, output: 2)
+    try logs.write(logs.codex, session, first, event)
+    try logs.write(archive, session, first, event)
+    #expect(logs.store.scan(now: now).ledger.requests.count == 2)
+    try logs.append(logs.codex, record + "\n")
+    let cold = LogStore(codex: logs.store.codex, claude: logs.store.claude)
+    for reader in [logs.store, cold] {
+        let scan = reader.scan(now: now)
+        #expect(scan.ledger.requests.map(\.tokens.total).sorted() == [11, 122])
+        #expect(scan.ledger.requests.contains { $0.model == "gpt-a" })
+    }
+    try logs.manager.removeItem(at: logs.codex)
+    #expect(logs.store.scan(now: now).ledger.requests.map(\.tokens.total).sorted() == [11, 122])
+}
+
+@Test func distinctCountersAndIndependentResponsesSurviveTheSwitchToModernRecords() throws {
+    let logs = try Logs()
+    let different = cumulative("2026-12-12T19:45:00Z", input: 99, output: 23)
+    let second = record.replacingOccurrences(of: #""response""#, with: #""other""#)
+    try logs.write(logs.codex, different, record, second)
+    #expect(logs.store.scan(now: now).ledger.requests.count == 3)
 }
 @Test func claudeGroupsStreamedBlocksAndNestedSubagentsByMessageIdentity() throws {
     let logs = try Logs()
@@ -227,4 +266,28 @@ private func cumulative(_ stamp: String, input: Int, output: Int) -> String {
     let third = logs.store.scan(now: now, selected: [.codex])
     #expect(third.codexLimit?.weekly?.used == 52)
     #expect(third.ledger.requests.map(\.provider) == [.codex])
+}
+
+@Test func codexReconciliationRespectsIdentitiesAndMatchesEachResponseAtMostOnce() throws {
+    let tagged = event.replacingOccurrences(of: #""info":{"#, with: #""info":{"response_id":"response","#)
+    let older = tagged.replacingOccurrences(of: "19:45:00", with: "19:42:00")
+    let other = tagged.replacingOccurrences(of: #""response""#, with: #""different""#)
+    let model = event.replacingOccurrences(of: #""info":{"#, with: #""model":"gpt-b","info":{"#)
+    let next = event.replacingOccurrences(of: #""total_tokens":122},"last_token_usage""#,
+                                         with: #""total_tokens":244},"last_token_usage""#)
+    let malformed = #"{"timestamp":"2026-12-12T19:45:00Z","type":"token_usage_record","payload":{"usage":{}}}"#
+    let blank = record.replacingOccurrences(of: #""response""#, with: #""""#)
+    let later = blank.replacingOccurrences(of: "19:45:00", with: "19:47:00")
+    let alpha = #"{"type":"turn_context","payload":{"cwd":"/scratch/alpha"}}"#
+    let beta = #"{"type":"turn_context","payload":{"cwd":"/scratch/beta"}}"#
+    let cases: [([String], Int)] = [
+        ([older, record], 1), ([other, record], 2), ([model, record], 2),
+        ([event, next, record, record], 2), ([malformed, event], 1),
+        ([blank, later], 2), ([alpha, event, beta, record], 2)
+    ]
+    for (lines, count) in cases {
+        let logs = try Logs()
+        try logs.write(logs.codex, lines.joined(separator: "\n"))
+        #expect(logs.store.scan(now: now).ledger.requests.count == count)
+    }
 }

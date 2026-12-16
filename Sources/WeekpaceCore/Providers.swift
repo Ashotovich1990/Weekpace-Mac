@@ -10,23 +10,16 @@ public struct Providers: Sendable {
     let home: URL
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
 
-    private var search: [String] {
-        [".local/bin", ".npm-global/bin", ".volta/bin", ".bun/bin"].map { home.appendingPathComponent($0).path }
-        + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
-    }
     /// Locate supported tools without launching them, reading sessions or checking sign-in.
     public var installed: Set<Provider> {
-        Set(Provider.allCases.filter { executable(for: $0) != nil })
-    }
-    private func executable(for provider: Provider) -> URL? {
-        let name = provider == .gemini ? "agy" : provider.rawValue.lowercased()
-        let paths = search.map { URL(fileURLWithPath: $0).appendingPathComponent(name) }
-        return paths.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+        let search = CLIPaths(home: home)
+        return Set(Provider.allCases.filter { search.executable(for: $0) != nil })
     }
     public func refresh(_ provider: Provider) throws -> Reading {
-        guard let binary = executable(for: provider) else { throw LimitIssue.unavailable }
+        let search = CLIPaths(home: home)
+        guard let binary = search.executable(for: provider) else { throw LimitIssue.unavailable }
         guard let directory = (provider == .claude ? trustedFolder() : home) else { throw LimitIssue.noTrustedFolder }
-        return try execute(provider, binary: binary, directory: directory, timeout: 16)
+        return try execute(provider, binary: binary, directory: directory, timeout: 16, search: search)
     }
 
     /// Read only the directory trust flags. Never answer or dismiss an approval prompt.
@@ -37,8 +30,18 @@ public struct Providers: Sendable {
         guard let data = try? Data(contentsOf: config),
               let sites = try? JSONDecoder().decode(Config.self, from: data).projects else { return nil }
         let parent = home.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+        // Rank existing trust entries before touching the filesystem. Prefer a
+        // project that is less likely to prompt for macOS file access.
+        let protected = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Library/CloudStorage"]
+            .map { home.appendingPathComponent($0).path.lowercased() }
+        func needsAccess(_ name: String) -> Bool {
+            let path = name.lowercased()
+            return protected.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
         let choices = sites.filter { $0.value.hasTrustDialogAccepted == true }.keys.sorted {
-            $0.count == $1.count ? $0 < $1 : $0.count < $1.count
+            let left = needsAccess($0), right = needsAccess($1)
+            if left != right { return !left }
+            return $0.count == $1.count ? $0 < $1 : $0.count < $1.count
         }
         for name in choices {
             guard name.hasPrefix(home.path + "/") else { continue }
@@ -52,7 +55,8 @@ public struct Providers: Sendable {
         return nil
     }
 
-    func execute(_ provider: Provider, binary: URL, directory: URL, timeout: Double) throws -> Reading {
+    func execute(_ provider: Provider, binary: URL, directory: URL, timeout: Double,
+                 search: CLIPaths? = nil) throws -> Reading {
         let task = Process()
         task.executableURL = binary
         task.currentDirectoryURL = directory
@@ -60,7 +64,7 @@ public struct Providers: Sendable {
             ["USER","LOGNAME","TMPDIR","SHELL","__CF_USER_TEXT_ENCODING"].contains($0.key)
         }
         env["HOME"] = home.path
-        env["PATH"] = search.joined(separator: ":")
+        env["PATH"] = (search ?? CLIPaths(home: home)).path(for: binary)
         env["LANG"] = "en_US.UTF-8"
         env["TERM"] = "xterm-256color"
         env["NO_COLOR"] = "1"
@@ -145,8 +149,7 @@ public struct Providers: Sendable {
                     guard let object = try? JSONSerialization.jsonObject(with: packet) as? JSON,
                           object["id"] as? Int == 1 else { continue }
                     if let read = Codex.parse(packet, now: Date()) { return read }
-                    if let message = (object["error"] as? JSON)?["message"] as? String,
-                       ["login", "log in", "signed in", "authenticat"].contains(where: message.lowercased().contains) {
+                    if let error = object["error"] as? JSON, Codex.requiresSignIn(error) {
                         throw LimitIssue.signedOut
                     }
                     throw LimitIssue.unexpected

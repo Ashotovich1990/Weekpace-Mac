@@ -5,65 +5,27 @@ Use this guide when the user asks you to install or update Weekpace. Reading thi
 ## Before you start
 
 - Work in the signed-in user's local Mac session. A cloud terminal or Linux container cannot install this app on their Mac.
-- This guide targets **Weekpace 1.6.0 Beta 1** (build 9). It builds from the published source ZIP on macOS 14 or later with Swift 6. The app is signed locally and has no notarized binary.
+- This guide targets **Weekpace 1.6.0 Beta 2** (build 10). It builds from the published source ZIP on macOS 14 or later with Swift 6. The app is signed locally and has no notarized binary.
 - Installation needs no GitHub login, provider CLI, API key or administrator access. Leave provider selection, trust prompts and sign-in to the user. Keep credentials, chat history and session files out of your checks.
 
 ## Install and verify
 
-Run the entire block in one terminal call. It reuses a verified build 9, upgrades earlier builds and stops if it cannot identify an existing copy. The checksum applies to the named release asset. GitHub's automatic source archives have different checksums. A local signature check verifies the built bundle's integrity. It cannot establish who published the source.
+For a normal installation, use the **Install with an AI agent** section of the [Beta 2 release](https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.2). It links to the versioned installation guide with the exact download URL and SHA-256 checksum. Verify the named archive before extracting it.
+
+If the user explicitly chose to build this checkout, or you are already in the verified Beta 2 source folder, quit Weekpace with ⌘Q and run this block from the folder containing `Package.swift`. An older app must be closed before an upgrade. The installer leaves a newer app in place.
 
 ```sh
 /bin/bash <<'WEEKPACE'
 set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
-stop_install() { printf '%s\n' "$*" >&2; exit 1; }
-[[ "$EUID" != 0 && "$HOME" == /* && "$HOME" != / ]] || stop_install "Run as the Mac user."
-[[ "$(uname -s)" == Darwin ]] || stop_install "Use a Mac running macOS 14 or later."
-os=$(sw_vers -productVersion)
-[[ "${os%%.*}" -ge 14 ]] || stop_install "Requires macOS 14 or later."
-
+[[ "$EUID" != 0 && "$HOME" == /* && "$HOME" != / && "$(uname -s)" == Darwin ]]
+[[ -f Package.swift && -x Scripts/install.sh ]]
 app="$HOME/Applications/Weekpace.app"
-plist="$app/Contents/Info.plist"
-field() { plutil -extract "$1" raw "$plist"; }
-verify_weekpace() {
-  [[ "$(field CFBundleIdentifier)" == local.weekpace.Weekpace ]] || stop_install "Unexpected bundle ID."
-  [[ "$(field CFBundleShortVersionString)" == 1.6.0 && "$(field CFBundleVersion)" == 9 ]] ||
-    stop_install "Unexpected version. Keep the existing app."
-  [[ -x "$app/Contents/MacOS/Weekpace" ]] || stop_install "The app executable is missing."
-  codesign --verify --strict "$app"
-  printf 'Verified Weekpace 1.6.0 (build 9) at %s\n' "$app"
-}
-[[ ! -L "$app" ]] || stop_install "Destination is a symlink. Leave it in place."
-if [[ -e "$app" ]]; then
-  [[ -d "$app" && "$(field CFBundleIdentifier)" == local.weekpace.Weekpace ]] ||
-    stop_install "Another item occupies the destination. Leave it in place."
-  build=$(field CFBundleVersion) || stop_install "Missing build number. Keep the existing app."
-  if [[ "$build" == 9 ]]; then
-    verify_weekpace
-    exit 0
-  fi
-  [[ "$build" =~ ^[1-8]$ ]] || stop_install "Unexpected or newer build. Keep the existing app."
-  if ps -ax -o comm= | grep -Fx "$app/Contents/MacOS/Weekpace" >/dev/null; then
-    stop_install "Quit Weekpace with Command-Q before upgrading."
-  fi
-fi
-
-xcode-select -p >/dev/null 2>&1 || stop_install "Install the Xcode Command Line Tools first."
-xcrun --find swift >/dev/null || stop_install "Check the selected Xcode tools and the error above."
-version=$(swift --version 2>&1) || stop_install "Swift could not start. $version"
-grep -Eq '[Ss]wift version ([6-9]|[1-9][0-9]+)\.' <<<"$version" ||
-  stop_install "Requires Swift 6 or later. Found $version"
-work=$(mktemp -d "${TMPDIR:-/tmp}/weekpace.XXXXXXXX")
-trap 'rm -rf "$work"' EXIT
-cd "$work"
-url='https://github.com/Ashotovich1990/Weekpace-Mac/releases/download/v1.6.0-beta.1/Weekpace-1.6.0-beta.1-source.zip'
-sha='65f8356ac3fb49dbe841ee29b77d7749b063b31504f8a2a19f06dde375458cbb'
-curl -q -fsSL --proto '=https' --proto-redir '=https' --max-time 120 "$url" -o source.zip
-printf '%s  source.zip\n' "$sha" | shasum -a 256 -c -
-unzip -q source.zip
-cd Weekpace-1.6.0-beta.1
 WEEKPACE_INSTALL_DIR="$HOME/Applications" Scripts/install.sh
-verify_weekpace
+Scripts/check-bundle.sh "$app"
+[[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == 1.6.0 ]]
+[[ "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" == 10 ]]
+printf 'Verified Weekpace 1.6.0 (build 10) at %s\n' "$app"
 WEEKPACE
 ```
 

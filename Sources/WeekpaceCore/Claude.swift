@@ -24,34 +24,46 @@ public enum Claude {
             .filter { !$0.isEmpty }
         var week: Meter?
         var extras: [Meter] = []
+        var seen = Set<String>()
         for (index, line) in lines.enumerated() {
             guard let header = line.captures(#"^Current\s+(week|session)(?:\s*\(([^)]+)\))?\s*$"#) else { continue }
             let session = header[1].lowercased() == "session"
             let suffix = header[2].trimmingCharacters(in: .whitespaces)
             let all = !session && (suffix.isEmpty || suffix.lowercased() == "all models")
             let label = session ? "5-hour" : (all ? "All models" : String(suffix.prefix(36)))
+            guard seen.insert(label.lowercased()).inserted else { return nil }
             let duration: TimeInterval = session ? 18000 : 604800
             var used: Double?
             var meter: Meter?
+            var startsOnUse = false
+            var resetDisplayed = false
             for detail in lines.dropFirst(index+1).prefix(4) {
                 if detail.lowercased().hasPrefix("current ") { break }
+                if detail.captures(#"\bstarts (?:when a message is sent|with your first message|when you send (?:a|your first) message)\b"#) != nil {
+                    startsOnUse = true
+                }
+                // Ignore unrelated tips below a completed meter, but a start-on-use
+                // marker cannot coexist with a reset time in the same section.
+                if meter != nil { continue }
+                if detail.captures(#"\bresets?\b"#) != nil { resetDisplayed = true }
                 if let pct = detail.captures(#"(\d+(?:\.\d+)?)\s*%\s*(used|remaining|left)\b"#),
                    let value = Double(pct[1]) {
-                    guard used == nil, (0...100).contains(value) else { return nil }
+                    guard used == nil, (0...100).contains(value), detail.filter({ $0 == "%" }).count == 1 else { return nil }
                     used = pct[2].lowercased() == "used" ? value : 100 - value
+                } else if detail.contains("%") {
+                    return nil
                 }
                 guard let used, let reset = resetTime(detail, now: now, duration: duration) else { continue }
                 meter = Meter(label, used, reset, seconds: duration)
-                break
             }
-            // A redraw may briefly leave a percentage without a reset (or vice versa).
-            // Dropping an incomplete row could turn a full session into a recommendation.
+            // An unused session or model can have no running clock. Omit it without
+            // synthesizing a reset. An active or partially rendered limit must still fail.
+            if startsOnUse && (resetDisplayed || (used ?? 0) != 0) { return nil }
+            if !all && !resetDisplayed && (used == 0 || startsOnUse) { continue }
             guard let meter else { return nil }
             if all {
-                guard week == nil else { return nil }
                 week = meter
             } else {
-                guard !extras.contains(where: { $0.name == label }) else { return nil }
                 extras.append(meter)
             }
         }

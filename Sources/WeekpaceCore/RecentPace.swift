@@ -69,6 +69,12 @@ public struct RecentPace: Equatable, Sendable {
     /// Records the report's weekly reading if it is a new observation. Safe to call on every redraw.
     public mutating func update(_ report: Report) {
         guard report.provider == provider else { return }
+        if report.issue == .signedOut {
+            // Even if the reset time is identical, the next login may be a different account.
+            samples.removeAll()
+            changes.removeAll()
+            return
+        }
         let now = report.now
         // Forget readings that are now in the future after a clock change, or too old to compare.
         changes = changes.filter { $0.value.observed <= now && now.timeIntervalSince($0.value.observed) <= Self.horizon }

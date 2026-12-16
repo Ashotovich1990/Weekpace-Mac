@@ -110,3 +110,74 @@ import WeekpaceCore
     let latest = try #require(noise.reports.first)
     #expect(noise.change(for: latest) == nil)
 }
+
+@Test @MainActor func signedOutMetersRemainHistoricalAcrossRelaunchAndFailedRetries() throws {
+    try withSettings { prefs in
+        let now = Date()
+        let live = Reading(.claudeCLI, now.addingTimeInterval(-60),
+                           Meter("All models", 20, now.addingTimeInterval(10000)))
+        let second = Reading(.codexCLI, now.addingTimeInterval(-60),
+                             Meter("Weekly", 90, now.addingTimeInterval(300000)))
+        let first = Dashboard(preferences: prefs)
+        first.setProviders([.claude, .codex])
+        first.accept(.success(live), for: .claude)
+        first.accept(.success(second), for: .codex)
+        #expect(first.board.priority == .claude)
+        first.accept(.failure(.signedOut), for: .claude)
+        #expect(first.board.priority == .codex)
+        let again = Dashboard(preferences: prefs)
+        #expect(again.board.priority == .codex)
+        let old = try #require(again.board.reports.first(where: { $0.provider == .claude }))
+        #expect(old.issue == .signedOut && old.stale && old.weekly?.used == 20)
+        again.accept(.failure(.timeout), for: .claude)
+        #expect(again.board.reports.last?.issue == .signedOut)
+        again.setProviders([.codex])
+        again.setProviders([.codex, .claude])
+        #expect(Dashboard(preferences: prefs).board.priority == .codex)
+        let restored = Reading(.claudeCLI, now, Meter("All models", 10, now.addingTimeInterval(10000)))
+        again.accept(.success(restored), for: .claude)
+        #expect(again.board.priority == .claude)
+        let recovered = try #require(again.board.reports.last)
+        #expect(again.board.change(for: recovered) == nil)
+        #expect(Dashboard(preferences: prefs).board.priority == .claude)
+    }
+}
+
+@Test @MainActor func aRecentCodexSessionCannotRestartRecommendationsWhileSignedOut() throws {
+    let now = Date()
+    var scan = ScanResult()
+    scan.codexLimit = Reading(.codexLog, now.addingTimeInterval(-60), Meter("Weekly", 25, now.addingTimeInterval(36000)))
+    let live = Reading(.claudeCLI, now.addingTimeInterval(-60), Meter("All models", 50, now.addingTimeInterval(300000)))
+    let board = Board(now: now, data: scan, live: [.claude: live], issues: [.codex: .signedOut],
+                      selected: [.codex, .claude])
+    #expect(board.priority == .claude)
+    #expect(board.menuTitle.hasPrefix("~25%"))
+    #expect(board.comparison(.codex) == .unavailable(.stale))
+}
+
+@Test @MainActor func onlyAWorkingCheckForTheSameAccountTypeCanRestorePlanStatus() throws {
+    try withSettings { prefs in
+        let now = Date()
+        let full = Meter("Weekly", 100, now.addingTimeInterval(36000))
+        let codex = Reading(.codexCLI, now, full)
+        let claude = Reading(.claudeCLI, now, full)
+        let ui = Dashboard(preferences: prefs)
+        ui.setProviders([.codex, .claude])
+        ui.accept(.success(codex), for: .codex)
+        ui.accept(.success(claude), for: .claude)
+        #expect(ui.board.allWeeklyLimitsReached)
+        ui.accept(.failure(.signedOut), for: .codex)
+        #expect(!ui.board.allWeeklyLimitsReached)
+        ui.accept(.failure(.signedOut), for: .claude)
+        ui.accept(.success(claude), for: .codex)
+        ui.accept(.success(Reading(.codexLog, now, full)), for: .codex)
+        ui.accept(.success(claude), for: .claude)
+        let reopened = Dashboard(preferences: prefs)
+        #expect(reopened.board.reports.first(where: { $0.provider == .codex })?.issue == .signedOut)
+        #expect(reopened.board.reports.first(where: { $0.provider == .claude })?.issue == nil)
+        #expect(!reopened.board.allWeeklyLimitsReached)
+        reopened.accept(.success(codex), for: .codex)
+        #expect(reopened.board.allWeeklyLimitsReached)
+        #expect(prefs.object(forKey: "signedOutProviders") == nil)
+    }
+}

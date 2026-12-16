@@ -9,7 +9,8 @@ private final class CommandFixture {
     deinit { try? fm.removeItem(at: path) }
     func executable(_ source: String) throws -> URL {
         let url = path.appendingPathComponent("test-cli")
-        try ("#!/bin/sh\n" + source + "\n").write(to: url, atomically: true, encoding: .utf8)
+        let prefix = source.hasPrefix("#!") ? "" : "#!/bin/sh\n"
+        try (prefix + source + "\n").write(to: url, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         return url
     }
@@ -132,4 +133,134 @@ private final class CommandFixture {
     let providers = Providers(home: fixture.path)
     #expect(providers.installed.contains(.gemini))
     #expect(!fixture.fm.fileExists(atPath: fixture.path.appendingPathComponent("started").path))
+}
+
+private extension CommandFixture {
+    func install(_ relative: String, _ text: String) throws {
+        let target = path.appendingPathComponent(relative)
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let temp = try executable(text)
+        try fm.moveItem(at: temp, to: target)
+    }
+}
+
+@Test func nvmDiscoveryIsPassiveAndUsesTheRuntimeBesideTheChosenCLI() throws {
+    let fixture = try CommandFixture()
+    let node = #"""
+    touch "$HOME/started"
+    [ "$2" = "app-server" ] || exit 2
+    read -r init; read -r ready; read -r limits
+    reset=$(($(date +%s)+86400))
+    printf '{"id":1,"result":{"rateLimits":{"primary":{"usedPercent":29,"windowDurationMins":10080,"resetsAt":%d}}}}\n' "$reset"
+    """#
+    try fixture.install(".nvm/versions/node/v22.10.0/bin/node", node)
+    try fixture.install(".nvm/versions/node/v22.10.0/bin/codex", "#!/usr/bin/env node")
+    let bin = fixture.path.appendingPathComponent(".nvm/versions/node/v22.10.0/bin/codex")
+    try fixture.install(".nvm/versions/node/v22.9.0/bin/codex", "exit 9")
+    try fixture.install(".nvm/versions/node/v22.9.0/bin/node", "exit 9")
+    try fixture.install(".nvm/versions/node/v24.0.0/bin/node", "exit 24")
+    try fixture.install(".nvm/versions/node/v22.10.0/bin/claude", "touch \"$HOME/started\"")
+    try fixture.install(".nvm/versions/node/not-a-version/bin/codex", "exit 3")
+    let providers = Providers(home: fixture.path)
+    #expect(providers.installed.contains(.claude))
+    let marker = fixture.path.appendingPathComponent("started")
+    #expect(!fixture.fm.fileExists(atPath: marker.path))
+    // Check the selection before launching, so no global CLI can run in this test.
+    let chosen = try #require(CLIPaths(home: fixture.path).executable(for: .codex))
+    try #require(chosen.path == bin.path)
+    let result = try providers.refresh(.codex)
+    #expect(result.weekly?.used == 29)
+    #expect(fixture.fm.fileExists(atPath: marker.path))
+}
+
+@Test func nvmDefaultAndStandaloneUserCommandsHavePredictablePrecedence() throws {
+    let fixture = try CommandFixture()
+    let alias = fixture.path.appendingPathComponent(".nvm/alias/default")
+    try fixture.fm.createDirectory(at: alias.deletingLastPathComponent(), withIntermediateDirectories: true)
+    for v in ["v20.12.0", "v20.7.1", "v22.1.2"] {
+        try fixture.install(".nvm/versions/node/\(v)/bin/agy", "exit 0")
+    }
+    try "20\n".write(to: alias, atomically: true, encoding: .utf8)
+    #expect(CLIPaths(home: fixture.path).executable(for: .gemini)?.path.hasSuffix("v20.12.0/bin/agy") == true)
+    try "../other\n".write(to: alias, atomically: true, encoding: .utf8)
+    #expect(CLIPaths(home: fixture.path).executable(for: .gemini)?.path.hasSuffix("v22.1.2/bin/agy") == true)
+    try fixture.install(".local/bin/agy", "exit 0")
+    #expect(CLIPaths(home: fixture.path).executable(for: .gemini)?.path == fixture.path.appendingPathComponent(".local/bin/agy").path)
+}
+
+@Test func userNodeInstallsCanBeFoundWithoutAShellOrAProjectScan() throws {
+    for dir in [".local/share/fnm/node-versions/v20.1.0/installation/bin",
+                "Library/Application Support/fnm/node-versions/v22.0.1/installation/bin",
+                ".local/share/mise/installs/node/22.7.0/bin", ".asdf/installs/nodejs/20.0.0/bin",
+                "Library/pnpm", ".local/share/pnpm"] {
+        let fixture = try CommandFixture()
+        try fixture.install(dir + "/claude", "touch \"$HOME/should-not-run\"")
+        #expect(CLIPaths(home: fixture.path).executable(for: .claude)?.path == fixture.path.appendingPathComponent(dir + "/claude").path)
+        #expect(!fixture.fm.fileExists(atPath: fixture.path.appendingPathComponent("should-not-run").path))
+    }
+}
+
+@Test func aClaudeIdleSessionInTheTerminalCanCoexistWithALiveWeeklyMeter() throws {
+    let fixture = try CommandFixture()
+    let script = try fixture.executable(#"""
+    stty raw -echo
+    printf 'Claude Code\r\nSafe mode\r\n❯ '
+    test "$(dd bs=1 count=6 2>/dev/null)" = /usage || exit 3
+    printf '\r\n❯ /usage  Show session cost, plan usage, and activity stats\r\n'
+    dd bs=1 count=1 >/dev/null 2>/dev/null
+    reset=$(TZ=UTC date -v+1d '+%b %e at %H:%M')
+    printf '\033[2J\033[HCurrent session\r\n0%% used\r\nStarts when a message is sent\r\nCurrent week (all models)\r\n43%% used\r\nResets %s (UTC)\r\n' "$reset"
+    exec /bin/sleep 6
+    """#)
+    let reading = try Providers(home: fixture.path).execute(.claude, binary: script, directory: fixture.path, timeout: 4)
+    #expect(reading.weekly?.used == 43 && reading.extras.isEmpty)
+}
+
+@Test func trustedFolderPrefersAnOrdinaryProjectOverProtectedLocations() throws {
+    let fixture = try CommandFixture()
+    let desktop = fixture.path.appendingPathComponent("Desktop/a")
+    let project = fixture.path.appendingPathComponent("code/full-project")
+    for url in [desktop, project] {
+        try fixture.fm.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+    let value = ["projects": [desktop.path: ["hasTrustDialogAccepted": true],
+                              project.path: ["hasTrustDialogAccepted": true]]]
+    try JSONSerialization.data(withJSONObject: value).write(to: fixture.path.appendingPathComponent(".claude.json"))
+    #expect(Providers(home: fixture.path).trustedFolder()?.path == project.path)
+}
+
+@Test func codexOnlyPersistsExplicitAuthenticationFailures() throws {
+    let fixture = try CommandFixture()
+    let cases: [(String, Int, LimitIssue)] = [
+        ("Authentication service timed out", -32000, .unexpected),
+        ("Unable to check whether the user is signed in", -32000, .unexpected),
+        ("Login server unavailable", -32000, .unexpected),
+        ("Rate limits require signing in with ChatGPT", -32000, .signedOut),
+        ("Not logged in", -32000, .signedOut),
+        ("Please run codex login", -32000, .signedOut),
+        ("Codex account authentication required to read rate limits", -32600, .signedOut),
+        ("ChatGPT authentication required to read rate limits", -32600, .signedOut),
+        ("Unauthorized", 401, .signedOut)
+    ]
+    for (message, code, expected) in cases {
+        let script = try fixture.executable("""
+        read -r init; read -r ready; read -r limits
+        echo '{"id":1,"error":{"code":\(code),"message":"\(message)"}}'
+        """)
+        #expect(throws: expected) {
+            try Providers(home: fixture.path).execute(.codex, binary: script, directory: fixture.path, timeout: 2)
+        }
+    }
+}
+
+@Test func standaloneNpmShimCanUseANodeVersionInstalledUnderNvm() throws {
+    let fixture = try CommandFixture()
+    try fixture.install(".npm-global/bin/agy", "#!/usr/bin/env node")
+    try fixture.install(".nvm/versions/node/v22.1.0/bin/node", #"""
+    [ "$2" = "usage" ] || exit 2
+    reset=$(date -u -v+1d '+%Y-%m-%dT%H:%M:%SZ')
+    printf '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"%s"}]}]}}}' "$reset"
+    """#)
+    try #require(CLIPaths(home: fixture.path).executable(for: .gemini)?.path == fixture.path.appendingPathComponent(".npm-global/bin/agy").path)
+    #expect(try Providers(home: fixture.path).refresh(.gemini).weekly?.used == 50)
 }
