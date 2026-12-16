@@ -4,6 +4,18 @@
 
 Weekpace is a native Mac app for people who use Codex, Claude Code or Gemini through Google Antigravity CLI. See how much of each plan you’ve used, when it resets and which plan has the most room for your next task.
 
+## Install with an AI agent
+
+Paste this into Codex, Claude Code or another agent with terminal access **on your Mac**.
+
+```text
+Install Weekpace on this Mac. Follow the instructions at
+https://raw.githubusercontent.com/Ashotovich1990/Weekpace-Mac/main/AGENTS.md
+Verify the download, build and open the app, then let me choose my providers and sign in.
+```
+
+The [agent guide](AGENTS.md) checks the release ZIP and installs Weekpace in `~/Applications`. You need macOS 14 or later and Swift 6. You can also [install it yourself](#install-the-source-beta).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/DashboardDark.png">
   <img src="docs/images/Dashboard.png" alt="Weekpace showing three weekly limits, reset times, daily targets and a seven-day token chart">
@@ -15,11 +27,10 @@ _Example data. In this dashboard Claude has 52% left and resets in 32 hours. Wee
 
 You’ll need **macOS 14 or newer** and **Swift 6** from the [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/). If you need the tools, run `xcode-select --install` in Terminal and finish the installer first. This beta builds on your Mac. There is no notarized download.
 
-Download the source ZIP from **Releases**, extract it and open Terminal in the extracted folder. You can also use a Git clone. Quit any running copy of Weekpace with ⌘Q before installing.
+Download the [Weekpace 1.6.0 Beta 1 source ZIP](https://github.com/Ashotovich1990/Weekpace-Mac/releases/download/v1.6.0-beta.1/Weekpace-1.6.0-beta.1-source.zip), extract it and open Terminal in the extracted folder. You can also use a Git clone. Quit any running copy of Weekpace with ⌘Q before installing.
 
 ```sh
-Scripts/install.sh
-open "$HOME/Applications/Weekpace.app"
+Scripts/install.sh && open "$HOME/Applications/Weekpace.app"
 ```
 
 The installer builds for your Mac, signs the app locally and verifies it before copying it to `~/Applications`. No administrator access or third-party Swift packages are required.
