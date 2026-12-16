@@ -10,7 +10,7 @@ Paste this into Codex, Claude Code or another agent with terminal access **on yo
 
 ```text
 Install Weekpace on this Mac. Follow the instructions at
-https://raw.githubusercontent.com/Ashotovich1990/Weekpace-Mac/main/AGENTS.md
+https://raw.githubusercontent.com/Ashotovich1990/Weekpace-Mac/b380478b6e4f3a947fd77b2d917bba3bd00e3e5a/AGENTS.md
 Verify the download, build and open the app, then let me choose my providers and sign in.
 ```
 
