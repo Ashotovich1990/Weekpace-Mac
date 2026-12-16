@@ -10,7 +10,7 @@ Use this guide when the user asks you to install or update Weekpace. Reading thi
 
 ## Install and verify
 
-Run the entire block in one terminal call. It reuses a verified build 9, upgrades earlier builds and stops if it cannot identify an existing copy. The checksum applies to the named release asset. GitHub's automatic source archives have different checksums.
+Run the entire block in one terminal call. It reuses a verified build 9, upgrades earlier builds and stops if it cannot identify an existing copy. The checksum applies to the named release asset. GitHub's automatic source archives have different checksums. A local signature check verifies the built bundle's integrity. It cannot establish who published the source.
 
 ```sh
 /bin/bash <<'WEEKPACE'
@@ -43,12 +43,16 @@ if [[ -e "$app" ]]; then
     exit 0
   fi
   [[ "$build" =~ ^[1-8]$ ]] || stop_install "Unexpected or newer build. Keep the existing app."
+  if ps -ax -o comm= | grep -Fx "$app/Contents/MacOS/Weekpace" >/dev/null; then
+    stop_install "Quit Weekpace with Command-Q before upgrading."
+  fi
 fi
 
-xcode-select -p >/dev/null 2>&1 && xcrun --find swift >/dev/null 2>&1 ||
-  stop_install "Install the Xcode Command Line Tools first."
-swift --version 2>&1 | grep -Eq '[Ss]wift version ([6-9]|[1-9][0-9]+)\.' ||
-  stop_install "Requires Swift 6 or later."
+xcode-select -p >/dev/null 2>&1 || stop_install "Install the Xcode Command Line Tools first."
+xcrun --find swift >/dev/null || stop_install "Check the selected Xcode tools and the error above."
+version=$(swift --version 2>&1) || stop_install "Swift could not start. $version"
+grep -Eq '[Ss]wift version ([6-9]|[1-9][0-9]+)\.' <<<"$version" ||
+  stop_install "Requires Swift 6 or later. Found $version"
 work=$(mktemp -d "${TMPDIR:-/tmp}/weekpace.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -67,6 +71,7 @@ WEEKPACE
 
 - **Verified** — After exit code 0 and the `Verified Weekpace` line, run `open "$HOME/Applications/Weekpace.app"` in the user's desktop session. Report the version, location and launch result. If you cannot open a window, tell the user where to double-click the app.
 - **First launch** — Ask the user to choose providers and click **Open dashboard**. Returning users can use **Settings → Providers**. [Provider setup](README.md#choose-your-providers) explains account limits. An unavailable limit does not mean the install failed.
-- **Missing tools** — Have the user finish the macOS installer opened by `xcode-select --install`, then retry. If Swift is too old, update the Command Line Tools or select an installed Xcode with Swift 6.
+- **Missing tools** — Run `xcode-select --install` once in the desktop session and let the user complete the macOS dialog. Retry after it finishes. If Swift starts but is too old, the user needs updated Command Line Tools or Xcode with Swift 6. If Swift cannot start, report its error and leave any license agreement to the user.
 - **App running** — Ask the user to quit Weekpace with ⌘Q and retry. Closing the window leaves the menu bar app running.
+- **Existing app fails verification** — Do not open it. To reinstall, let the user move the old app to a separate backup folder and then rerun the block.
 - **Other failures** — Stop and report the failing step with a redacted error. Preserve existing files. Never skip a checksum or signature check or disable macOS protections.

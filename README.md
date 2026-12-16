@@ -25,17 +25,30 @@ _Example data. In this dashboard Claude has 52% left and resets in 32 hours. Wee
 
 ## Install the source beta
 
-You’ll need **macOS 14 or newer** and **Swift 6** from the [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/). If you need the tools, run `xcode-select --install` in Terminal and finish the installer first. This beta builds on your Mac. There is no notarized download.
+You’ll need **macOS 14 or newer** and **Swift 6**. If the [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) are missing, run `xcode-select --install` in Terminal and complete the macOS dialog first.
 
-Download the [Weekpace 1.6.0 Beta 1 source ZIP](https://github.com/Ashotovich1990/Weekpace-Mac/releases/download/v1.6.0-beta.1/Weekpace-1.6.0-beta.1-source.zip), extract it and open Terminal in the extracted folder. You can also use a Git clone. Quit any running copy of Weekpace with ⌘Q before installing.
+1. Quit any running copy of Weekpace with ⌘Q.
+2. Copy the [install block](AGENTS.md#install-and-verify) into Terminal and press Return. It checks the ZIP's SHA-256 checksum, builds the app on your Mac and verifies the locally signed bundle. It keeps a newer installation in place.
+3. When you see **Verified Weekpace**, open the app.
 
 ```sh
-Scripts/install.sh && open "$HOME/Applications/Weekpace.app"
+open "$HOME/Applications/Weekpace.app"
 ```
 
-The installer builds for your Mac, signs the app locally and verifies it before copying it to `~/Applications`. No administrator access or third-party Swift packages are required.
+Repeat the steps to upgrade. Weekpace keeps your settings and saved readings. No administrator access or third-party Swift packages are required. This beta has no notarized binary.
 
-**Upgrading** — Download and extract the new source ZIP or run `git pull --ff-only` in your clone. Repeat the installation steps above. The app keeps your settings and saved readings.
+<details>
+<summary>Inspect the source or build from a clone</summary>
+
+[Download the 1.6.0 Beta 1 source ZIP](https://github.com/Ashotovich1990/Weekpace-Mac/releases/download/v1.6.0-beta.1/Weekpace-1.6.0-beta.1-source.zip). To verify this exact asset, run the following in the download folder and look for `OK`.
+
+```sh
+printf '%s  %s\n' '65f8356ac3fb49dbe841ee29b77d7749b063b31504f8a2a19f06dde375458cbb' 'Weekpace-1.6.0-beta.1-source.zip' | shasum -a 256 -c -
+```
+
+GitHub's automatic archives have different checksums. To build from a current clone instead, run `Scripts/install.sh` at the repository root. An old extracted installer can replace a newer app. Use the install block above for upgrades.
+
+</details>
 
 ## Choose your providers
 
@@ -44,7 +57,7 @@ Select the tools you want to track and click **Open dashboard**. You can change 
 | Plan | How to get account limits |
 | --- | --- |
 | Codex | Sign in to the Codex CLI. Weekpace reads the [app server rate limits](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt) and recent Codex session readings. |
-| Claude | Sign in to Claude Code and open a project you trust in your home folder. Weekpace reads the English [`/usage` panel](https://code.claude.com/docs/en/commands) in a temporary terminal session. |
+| Claude | Sign in to Claude Code in a project you trust under your home directory, such as `~/Projects/example`. Keep trust limited to the project. Weekpace uses an already trusted subfolder to read the English [`/usage` panel](https://code.claude.com/docs/en/commands). |
 | Gemini | Sign in to Google Antigravity CLI 1.5.22 or later with a Google account. Confirm [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/) shows a Gemini weekly limit. API-key sign-in and the separate `gemini` executable are unsupported. |
 
 ## Make sense of the week

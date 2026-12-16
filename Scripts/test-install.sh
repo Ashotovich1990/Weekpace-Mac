@@ -22,7 +22,20 @@ unlink "$target"
 
 Scripts/install.sh --built
 Scripts/check-bundle.sh "$target"
+plist="$target/Contents/Info.plist"
+build=$(plutil -extract CFBundleVersion raw "$plist")
+for invalid in "$((build + 1))" "unknown"; do
+    plutil -replace CFBundleVersion -string "$invalid" "$plist"
+    if Scripts/install.sh --built >"$root/log" 2>&1; then
+        echo "Unexpectedly replaced build $invalid." >&2
+        exit 1
+    fi
+    test "$(plutil -extract CFBundleVersion raw "$plist")" = "$invalid"
+done
+plutil -replace CFBundleVersion -string "$((build - 1))" "$plist"
+Scripts/install.sh --built
+test "$(plutil -extract CFBundleVersion raw "$plist")" = "$build"
 Scripts/install.sh --built
 cmp "$target/Contents/MacOS/Weekpace" dist/Weekpace.app/Contents/MacOS/Weekpace
 test "$(find "$WEEKPACE_INSTALL_DIR" -maxdepth 1 -name '.weekpace-install.*' | wc -l)" -eq 0
-echo "Verified initial installation, upgrade, and protection of unrelated files and symlinks."
+echo "Verified install, upgrade, reinstall and protection of newer builds, unknown versions, unrelated files and symlinks."
