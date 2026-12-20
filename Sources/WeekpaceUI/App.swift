@@ -16,6 +16,12 @@ import WeekpaceCore
     var window: NSWindow?
     let popover = NSPopover()
     private var item: NSStatusItem?
+    private let symbol: NSImage? = {
+        let icon = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "Weekpace")
+        icon?.isTemplate = true
+        return icon
+    }()
+    private var shownBars: MenuBarBars?
     private var observation: AnyCancellable?
     private var timer: Timer?
 
@@ -29,9 +35,6 @@ import WeekpaceCore
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item = status
         if let button = status.button {
-            let icon = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "Weekpace")
-            icon?.isTemplate = true
-            button.image = icon
             button.target = self
             button.action = #selector(toggleQuickView)
             button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -71,15 +74,23 @@ import WeekpaceCore
         }))
     }
     private func updateMenuBar() {
-        guard let button = item?.button else { return }
+        if let button = item?.button { show(in: button) }
+    }
+    /// Bars, numbers or the icon alone. The tooltip and the VoiceOver summary are the same for each.
+    func show(in button: NSStatusBarButton) {
+        let bars = ui.menuBarBars
+        // Draw a new image only when a bar or its tick has moved.
+        if bars != shownBars || button.image == nil {
+            button.image = bars?.image ?? symbol
+            shownBars = bars
+        }
         button.title = ui.menuTitle
+        button.imagePosition = ui.menuTitle.isEmpty ? .imageOnly : .imageLeading
         if ui.isSettingUp {
-            button.imagePosition = .imageOnly
             button.toolTip = "Weekpace · Choose providers"
             button.setAccessibilityLabel(button.toolTip)
             return
         }
-        button.imagePosition = ui.showNumbers ? .imageLeading : .imageOnly
         let summary = ui.board.reports.map { r in
             r.provider.rawValue + "  " + (r.weekly.map { Display.percent($0.used, for: r.provider) + " used" } ?? "Limit unavailable")
                 + (r.stale ? " (last known)" : "")

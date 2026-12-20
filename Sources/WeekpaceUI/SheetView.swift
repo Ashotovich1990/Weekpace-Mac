@@ -85,8 +85,11 @@ struct SheetView: View {
                 setting("Remember weekly checks", "Save four weeks of last seen percentages on this Mac. Find them in Folders & weeks. Turning this off clears the history.")
             }
             Rectangle().fill(Color.rule).frame(height: 1)
-            Toggle(isOn: $ui.showNumbers) {
-                setting("Show usage in the menu bar", ui.board.providers.map(\.rawValue).joined(separator: " · ") + ". Click for the names and reset times.")
+            HStack(alignment: .top, spacing: 12) {
+                setting("Show in the menu bar", ui.menuBar.help(ui.board.providers))
+                Picker("Show in the menu bar", selection: $ui.menuBar) {
+                    ForEach(MenuBarStyle.allCases) { Text($0.title).tag($0) }
+                }.labelsHidden().fixedSize()
             }
         }
         .toggleStyle(.switch).controlSize(.small)

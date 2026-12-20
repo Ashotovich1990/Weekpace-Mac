@@ -101,7 +101,7 @@ struct NativeWindowTests {
             window.close()
         }
         let anchor = try #require(item.button)
-        anchor.title = ui.menuTitle
+        app.show(in: anchor)
         // A new status item receives an on-screen position asynchronously.
         let deadline = Date().addingTimeInterval(3)
         while Date() < deadline {
