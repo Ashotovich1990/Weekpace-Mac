@@ -81,7 +81,7 @@ final class Dashboard: ObservableObject {
     @Published var board: Board
     @Published var range: Int { didSet { preferences.set(range, forKey: "days") } }
     @Published var metric: Metric { didSet { preferences.set(metric.rawValue, forKey: "metric") } }
-    @Published var showNumbers: Bool { didSet { preferences.set(showNumbers, forKey: "showNumbers") } }
+    @Published var menuBar: MenuBarStyle { didSet { preferences.set(menuBar.rawValue, forKey: "menuBar") } }
     @Published var automatic: Bool { didSet { preferences.set(automatic, forKey: "automatic") } }
     @Published private(set) var weekHistory: WeekHistory
     @Published var keepWeeks: Bool {
@@ -99,7 +99,9 @@ final class Dashboard: ObservableObject {
         let saved = preferences.integer(forKey: "days")
         range = [7,14,28].contains(saved) ? saved : 7
         metric = Metric(rawValue: preferences.string(forKey: "metric") ?? "") ?? .total
-        showNumbers = preferences.object(forKey: "showNumbers") as? Bool ?? true
+        // Earlier builds saved a yes-or-no choice for the numbers. A saved choice carries over. Bars are the default.
+        menuBar = MenuBarStyle(rawValue: preferences.string(forKey: "menuBar") ?? "")
+            ?? (preferences.object(forKey: "showNumbers") as? Bool).map { $0 ? .numbers : .icon } ?? .bars
         automatic = preferences.object(forKey: "automatic") as? Bool ?? true
         let savedReadings = preferences.data(forKey: "latest")
             .flatMap { try? JSONDecoder().decode([Provider:Reading].self, from: $0) } ?? [:]
@@ -120,7 +122,7 @@ final class Dashboard: ObservableObject {
     }
     /// Called by the app delegate before the first automatic refresh.
     func prepareForLaunch() {
-        let existing = ["providers", "latest", "days", "metric", "automatic", "showNumbers", "keepWeeks", "weeklyChecks"]
+        let existing = ["providers", "latest", "days", "metric", "automatic", "showNumbers", "menuBar", "keepWeeks", "weeklyChecks"]
         isSettingUp = !existing.contains { preferences.object(forKey: $0) != nil }
     }
 
@@ -136,7 +138,11 @@ final class Dashboard: ObservableObject {
     }
 
     var chartDays: [Day] { Array(board.history.suffix(range)) }
-    var menuTitle: String { showNumbers && !isSettingUp ? board.menuTitle : "" }
+    var menuTitle: String { menuBar == .numbers && !isSettingUp ? board.menuTitle : "" }
+    /// Nil leaves the plain icon: during setup, for the other styles, and if there were ever no plan to draw.
+    var menuBarBars: MenuBarBars? {
+        menuBar == .bars && !isSettingUp && !board.reports.isEmpty ? MenuBarBars(board.reports) : nil
+    }
 }
 
 struct RefreshPlan {

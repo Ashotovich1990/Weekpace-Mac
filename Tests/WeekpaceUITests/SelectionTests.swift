@@ -23,6 +23,7 @@ import WeekpaceCore
         ui.setProviders([.gemini, .codex])
         #expect(!ui.isSettingUp)
         #expect(ui.board.providers == [.codex, .gemini])
+        ui.menuBar = .numbers
         #expect(ui.menuTitle == "—  ·  —")
         ui.setProviders([])
         #expect(ui.board.providers == [.codex, .gemini])
@@ -47,8 +48,12 @@ import WeekpaceCore
         ui.prepareForLaunch()
         #expect(!ui.isSettingUp && ui.range == 28 && !ui.automatic)
         #expect(ui.board.providers == Provider.allCases)
+        // An install that never changed the menu bar setting moves to bars.
+        #expect(ui.menuBar == .bars)
         ui.setProviders([.codex])
         ui.accept(.success(Reading(.geminiCLI, now, Meter("Weekly", 88, meter.reset))), for: .gemini)
+        #expect(ui.menuBarBars?.rows.map(\.provider) == [.codex])
+        ui.menuBar = .numbers
         #expect(ui.menuTitle == "17%")
         ui.setProviders([.codex, .gemini])
         #expect(ui.menuTitle == "17%  ·  17%")

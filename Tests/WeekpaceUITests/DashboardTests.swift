@@ -44,13 +44,13 @@ func boardForPreview() -> Board {
     ui.metric = .fresh
     #expect(ui.chartDays.count == 28)
     #expect(ui.board.reports.map(\.tokens) == tokens)
-    ui.showNumbers = false
+    ui.menuBar = .icon
     ui.automatic = false
     #expect(ui.menuTitle.isEmpty)
     let restored = Dashboard(preferences: preferences)
     #expect(restored.metric == .fresh)
     #expect(restored.range == 28)
-    #expect(!restored.automatic && !restored.showNumbers)
+    #expect(!restored.automatic && restored.menuBar == .icon)
 }
 @Test func formattingProtectsSmallValuesAndTimeAtBoundaries() {
     #expect(Display.number(0) == "0")

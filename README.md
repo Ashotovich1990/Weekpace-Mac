@@ -72,9 +72,18 @@ If a tool works in Terminal but Weekpace says **CLI not found**, check the [supp
 - **Check short limits before a long task.** Weekpace ranks plans by unused weekly percentage points per hour until reset. A nearly full plan can rank first if its reset is close.
 - **Open a plan.** Compare the five-hour limit, model limits and recent pace when available. If a reading drops, check whether the reset time changed.
 - **Explore local usage.** Filter by provider, exclude cache reads or show output only. Choose **Folders & weeks** to see where the tokens went.
-- **Close the window.** The menu bar stays active. Press ⌘R to refresh or ⌘, for Settings.
+- **Close the window.** The menu bar stays active, with a thin bar and the same tick for each plan. Press ⌘R to refresh or ⌘, for Settings.
 
 <br clear="right">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/MenuBarDark.png">
+  <img width="520" src="docs/images/MenuBar.png" alt="The Weekpace menu bar bars, enlarged. Codex is 67% used with 70% of its week gone, Claude 48% used with 81% gone and Gemini 31% used with 24% gone">
+</picture>
+
+_The menu bar item, enlarged, with example data. A bar that stops short of its tick has allowance to spare. A bar that runs past it is ahead of the pace. To show percentages or only the icon, open **Settings → Show in the menu bar**._
+
+The bars are newer than the 1.6.0 Beta 2 download, which shows percentages in the menu bar. To get them now, quit Weekpace and run `Scripts/install.sh` in a clone of this repository.
 
 ## Privacy and accuracy
 

@@ -62,6 +62,8 @@ extension NativeWindowTests {
         try capture(Overview(ui: ui), name: "Dashboard", size: CGSize(width: 960, height: 774))
         try capture(Overview(ui: ui), name: "DashboardDark", size: CGSize(width: 960, height: 774), dark: true)
         try capture(QuickView(ui: ui, open: {}), name: "Menu", size: QuickView.size(for: 3))
+        try capture(MenuBarFigure(reports: ui.board.reports), name: "MenuBar", size: MenuBarFigure.size)
+        try capture(MenuBarFigure(reports: ui.board.reports), name: "MenuBarDark", size: MenuBarFigure.size, dark: true)
         ui.board = publicPreview(selected: [.codex, .claude])
         try capture(Overview(ui: ui), name: "TwoProviders", size: CGSize(width: 836, height: 698))
         try capture(QuickView(ui: ui, open: {}), name: "TwoQuick", size: QuickView.size(for: 2))
@@ -120,6 +122,33 @@ extension NativeWindowTests {
         try capture(SheetView(ui: ui, sheet: .details(.claude), showingActivity: true),
                     name: "EmptyHistory", size: CGSize(width: 516, height: 620))
         try capture(Overview(ui: ui), name: "Offline", size: CGSize(width: 836, height: 698))
+    }
+}
+/// README figure: the menu bar image enlarged eight times, with each plan named beside its bar.
+private struct MenuBarFigure: View {
+    static let size = CGSize(width: 520, height: 172)
+    let reports: [Report]
+    var body: some View {
+        let bars = MenuBarBars(reports)
+        HStack(alignment: .top, spacing: 20) {
+            Image(nsImage: bars.image).resizable().interpolation(.high)
+                .frame(width: bars.size.width * 8, height: bars.size.height * 8)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(reports) { r in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.provider.rawValue).font(.system(size: 15, weight: .semibold))
+                        if let meter = r.weekly, let pace = r.pace {
+                            Text("\(Int(meter.used.rounded()))% used · \(Int(pace.expected.rounded()))% of the week gone")
+                                .font(.system(size: 12)).foregroundStyle(Color.secondaryInk)
+                        }
+                    }.frame(height: 40)
+                }
+            }
+            // Each name sits beside its bar: the bars begin a little below the top of the image.
+            .padding(.top, (bars.top - 1) * 8)
+        }
+        .padding(22).frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .foregroundStyle(Color.ink).background(Color.panel)
     }
 }
 // All values in release screenshots are examples. Never render real sessions or preferences here.
