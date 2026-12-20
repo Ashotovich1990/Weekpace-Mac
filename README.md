@@ -9,12 +9,12 @@ Weekpace is a native Mac app for people who use Codex, Claude Code or Gemini thr
 Paste this into Codex, Claude Code or another agent with terminal access **on your Mac**.
 
 ```text
-Install Weekpace on this Mac. Follow the instructions at
-https://raw.githubusercontent.com/Ashotovich1990/Weekpace-Mac/541d188def80de2d86f82439f5cc53350251fb34/AGENTS.md
+Install Weekpace 1.6.0 Beta 3 on this Mac. Use the verified agent guide linked at
+https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.3
 Verify the download, build and open the app, then let me choose my providers and sign in.
 ```
 
-The [agent guide](AGENTS.md) checks the release ZIP and installs Weekpace in `~/Applications`. You need macOS 14 or later and Swift 6. You can also [install it yourself](#install-the-source-beta).
+The [release](https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.3) includes a verified install guide for macOS 14 or later and Swift 6. You can also [build from this checkout](#install-the-source-beta).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/DashboardDark.png">
@@ -27,28 +27,15 @@ _Example data. In this dashboard Claude has 52% left and resets in 32 hours. Wee
 
 You’ll need **macOS 14 or newer** and **Swift 6**. If the [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) are missing, run `xcode-select --install` in Terminal and complete the macOS dialog first.
 
-1. Quit any running copy of Weekpace with ⌘Q.
-2. Copy the [install block](AGENTS.md#install-and-verify) into Terminal and press Return. It checks the ZIP's SHA-256 checksum, builds the app on your Mac and verifies the locally signed bundle. It keeps a newer installation in place.
-3. When you see **Verified Weekpace**, open the app.
+1. Get the named source ZIP from the [Beta 3 release](https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.3). Compare its SHA-256 with the release notes before extracting it. GitHub’s automatic archives have different checksums.
+2. Quit Weekpace with ⌘Q. In Terminal, change to the verified source folder containing `Package.swift`.
+3. Run the block below. It builds and verifies a locally signed app, then opens it. It keeps a newer installation in place.
 
 ```sh
-open "$HOME/Applications/Weekpace.app"
+Scripts/install.sh && Scripts/check-bundle.sh "$HOME/Applications/Weekpace.app" && open "$HOME/Applications/Weekpace.app"
 ```
 
-Repeat the steps to upgrade. Weekpace keeps your settings and saved readings. No administrator access or third-party Swift packages are required. This beta has no notarized binary.
-
-<details>
-<summary>Inspect the source or build from a clone</summary>
-
-[Download the 1.6.0 Beta 2 source ZIP](https://github.com/Ashotovich1990/Weekpace-Mac/releases/download/v1.6.0-beta.2/Weekpace-1.6.0-beta.2-source.zip). To verify this exact asset, run the following in the download folder and look for `OK`.
-
-```sh
-printf '%s  %s\n' '92c144d8f982a3cb76bfd25f2c0d87801503bd99ebe0dbe494a6703f7755e822' 'Weekpace-1.6.0-beta.2-source.zip' | shasum -a 256 -c -
-```
-
-GitHub's automatic archives have different checksums. To build from a current clone instead, run `Scripts/install.sh` at the repository root. Use the install block above for upgrades. The Beta 2 installer checks the existing build before replacing it.
-
-</details>
+Repeat the steps with a new release to upgrade. Weekpace keeps your settings and saved readings. No administrator access or third-party Swift packages are required. This beta has no notarized binary.
 
 ## Choose your providers
 
@@ -82,8 +69,6 @@ If a tool works in Terminal but Weekpace says **CLI not found**, check the [supp
 </picture>
 
 _The menu bar item, enlarged, with example data. A bar that stops short of its tick has allowance to spare. A bar that runs past it is ahead of the pace. To show percentages or only the icon, open **Settings → Show in the menu bar**._
-
-The bars are newer than the 1.6.0 Beta 2 download, which shows percentages in the menu bar. To get them now, quit Weekpace and run `Scripts/install.sh` in a clone of this repository.
 
 ## Privacy and accuracy
 
