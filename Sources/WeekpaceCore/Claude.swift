@@ -25,8 +25,10 @@ public enum Claude {
         var week: Meter?
         var extras: [Meter] = []
         var seen = Set<String>()
+        // Claude can append “· Up to 2x” to a limit heading. The percentage already reflects the allowance.
+        let heading = #"^Current\s+(week|session)(?:\s*\(([^)]+)\))?(?:\s*[·•]\s*(?:up\s+to\s+)?\d+(?:\.\d+)?[x×])?\s*$"#
         for (index, line) in lines.enumerated() {
-            guard let header = line.captures(#"^Current\s+(week|session)(?:\s*\(([^)]+)\))?\s*$"#) else { continue }
+            guard let header = line.captures(heading) else { continue }
             let session = header[1].lowercased() == "session"
             let suffix = header[2].trimmingCharacters(in: .whitespaces)
             let all = !session && (suffix.isEmpty || suffix.lowercased() == "all models")

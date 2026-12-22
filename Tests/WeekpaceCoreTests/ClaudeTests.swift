@@ -37,6 +37,35 @@ import Foundation
     #expect(value.extras.last?.name == "Fable")
     #expect(value.origin == .claudeCLI)
 }
+@Test func claudeUsageBoostKeepsTheReportedWeekSeparateFromModelLimits() throws {
+    let panel = """
+        Current week (all models) · Up to 2x
+        ██     ┃                                           4% used
+        Resets Dec 13 at 5pm (America/Los_Angeles) · day 6 of 7
+        Current week (Fable)
+        ┃                                           0% used
+        Resets Dec 13 at 5pm (America/Los_Angeles)
+        """
+    let reading = try #require(Claude.parse(panel, now: now))
+    #expect(reading.weekly == Meter("All models", 4, end))
+    #expect(reading.extras == [Meter("Fable", 0, end)])
+}
+
+@Test func claudeUsageBoostDoesNotTurnAModelOrSessionIntoAnAccountWeek() throws {
+    let panel = """
+        Current session · Up to 2x
+        100% used
+        Resets 4pm (America/Los_Angeles)
+        Current week (Opus) · Up to 2x
+        32% used
+        Resets Dec 13 at 5pm (America/Los_Angeles)
+        """
+    let reading = try #require(Claude.parse(panel, now: now))
+    #expect(reading.weekly == nil)
+    #expect(reading.extras.map(\.name) == ["5-hour", "Opus"])
+    #expect(Report(.claude, now: now, live: reading).blocked)
+}
+
 @Test func claudeSupportsWeekdaysAndDecemberRollover() {
     let day = "Current week (all models)\n██ 31.5% used\nResets Sunday at 5:00 PM (America/Los_Angeles)"
     #expect(Claude.parse(day, now: now)?.weekly?.reset == end)

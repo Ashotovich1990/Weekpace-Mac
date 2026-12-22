@@ -112,7 +112,11 @@ final class Dashboard: ObservableObject {
             .compactMap(Provider.init(rawValue:)))
         let restoredIssues = Dictionary(uniqueKeysWithValues: signedOut.map { ($0, LimitIssue.signedOut) })
         issues = restoredIssues
-        attempts = savedReadings.filter { !signedOut.contains($0.key) }.mapValues(\.observed)
+        // Older builds could save just Claude's model limits. Retry once on launch
+        // without discarding those limits or delaying the missing weekly bar.
+        attempts = savedReadings.filter { provider, reading in
+            !signedOut.contains(provider) && (provider != .claude || reading.weekly != nil)
+        }.mapValues(\.observed)
         let now = Date()
         let remember = preferences.bool(forKey: "keepWeeks")
         keepWeeks = remember
@@ -214,11 +218,14 @@ extension Dashboard {
         }
         updateBoard()
     }
+    func refreshPlan(now: Date, visible: Bool, manual: Bool) -> RefreshPlan {
+        RefreshPlan(now: now, visible: visible, automatic: automatic, manual: manual,
+                    lastScan: lastScan, attempts: attempts, readings: live, selected: selected)
+    }
     func refresh(visible: Bool = true, manual: Bool = false) {
         guard !isSettingUp else { return }
         let now = Date()
-        let plan = RefreshPlan(now: now, visible: visible, automatic: automatic, manual: manual,
-                               lastScan: lastScan, attempts: attempts, readings: live, selected: selected)
+        let plan = refreshPlan(now: now, visible: visible, manual: manual)
         if plan.scan && !scanning {
             scanning = true
             let requested = selected

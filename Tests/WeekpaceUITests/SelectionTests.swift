@@ -116,6 +116,30 @@ import WeekpaceCore
     #expect(noise.change(for: latest) == nil)
 }
 
+@Test @MainActor func relaunchRetriesAMissingClaudeWeekOnlyWhenAutomaticChecksAreOn() throws {
+    try withSettings { prefs in
+        let now = Date()
+        let reset = now.addingTimeInterval(86400)
+        let saved = Dashboard(preferences: prefs)
+        saved.setProviders([.claude, .codex])
+        saved.accept(.success(Reading(.codexCLI, now, Meter("Weekly", 48, reset))), for: .codex)
+        saved.accept(.success(Reading(.claudeCLI, now, nil, extras: [Meter("Fable", 0, reset)])), for: .claude)
+
+        let reopened = Dashboard(preferences: prefs)
+        let check = now.addingTimeInterval(30)
+        #expect(reopened.refreshPlan(now: check, visible: true, manual: false).clients == [.claude])
+        reopened.automatic = false
+        #expect(reopened.refreshPlan(now: check, visible: true, manual: false).clients.isEmpty)
+
+        reopened.automatic = true
+        reopened.accept(.success(Reading(.claudeCLI, now, Meter("All models", 5, reset))), for: .claude)
+        let restored = Dashboard(preferences: prefs)
+        #expect(restored.refreshPlan(now: check, visible: true, manual: false).clients.isEmpty)
+        let bar = try #require(restored.menuBarBars?.rows.first { $0.provider == .claude })
+        #expect(bar.fill != nil && bar.tick != nil)
+    }
+}
+
 @Test @MainActor func signedOutMetersRemainHistoricalAcrossRelaunchAndFailedRetries() throws {
     try withSettings { prefs in
         let now = Date()
