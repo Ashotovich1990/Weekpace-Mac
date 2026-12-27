@@ -171,6 +171,10 @@ private struct PlanCard: View {
                 Text("Short limit reached").foregroundStyle(Color.caution)
             } else if w.used >= 100 {
                 Text("Limit reached").foregroundStyle(p.textColor)
+            } else if let notice = ui.resetHistory.warning(report) {
+                Text(notice == .finalDay ? "25%+ left on final day" : "Reset estimate moved")
+                    .foregroundStyle(Color.caution)
+                    .help("Open usage details to check the current reset estimate and remaining capacity.")
             } else if let note = ui.board.change(for: report) {
                 Text(Display.changeTitle(note)).foregroundStyle(p.textColor)
                     .help(Display.changeDetail(note, provider: p))
