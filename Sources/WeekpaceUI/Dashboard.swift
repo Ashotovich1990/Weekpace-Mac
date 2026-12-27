@@ -84,6 +84,7 @@ final class Dashboard: ObservableObject {
     @Published var menuBar: MenuBarStyle { didSet { preferences.set(menuBar.rawValue, forKey: "menuBar") } }
     @Published var automatic: Bool { didSet { preferences.set(automatic, forKey: "automatic") } }
     @Published private(set) var weekHistory: WeekHistory
+    @Published private(set) var resetHistory: ResetHistory
     @Published var keepWeeks: Bool {
         didSet {
             preferences.set(keepWeeks, forKey: "keepWeeks")
@@ -121,6 +122,7 @@ final class Dashboard: ObservableObject {
         let remember = preferences.bool(forKey: "keepWeeks")
         keepWeeks = remember
         weekHistory = WeekHistory(data: remember ? preferences.data(forKey: "weeklyChecks") : nil, now: now)
+        resetHistory = ResetHistory(data: remember ? preferences.data(forKey: "weeklyResetChanges") : nil, now: now)
         board = Board(now: now, data: nil, live: savedReadings, issues: restoredIssues, selected: initial)
         updateWeeks(cleanup: true)
     }
@@ -184,6 +186,17 @@ extension Dashboard {
     }
 
     private func updateWeeks(cleanup: Bool = false) {
+        let resetKey = "weeklyResetChanges"
+        var changes = keepWeeks ? resetHistory : ResetHistory()
+        if keepWeeks {
+            let signedOut = Set(issues.compactMap { $0.value == .signedOut ? $0.key : nil })
+            changes.update(board.reports, now: Date(), signedOut: signedOut)
+        }
+        if changes != resetHistory || cleanup {
+            resetHistory = changes
+            if let data = changes.data { preferences.set(data, forKey: resetKey) }
+            else { preferences.removeObject(forKey: resetKey) }
+        }
         let key = "weeklyChecks"
         guard keepWeeks else {
             if weekHistory != WeekHistory() { weekHistory = WeekHistory() }
@@ -200,7 +213,9 @@ extension Dashboard {
     }
     func accept(_ result: Result<Reading,LimitIssue>, for provider: Provider) {
         checking.remove(provider)
-        guard selected.contains(provider) else { return }
+        // Keep sign-outs even for a now-hidden provider. Its saved reading must
+        // stay stale if reselected, including after a relaunch.
+        guard selected.contains(provider) || result == .failure(.signedOut) else { return }
         let wasSignedOut = issues[provider] == .signedOut
         switch result {
         case .success(let reading):

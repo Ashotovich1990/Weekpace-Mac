@@ -78,6 +78,14 @@ Weekpace converts the remaining fraction for each Gemini limit into the percenta
 
 Local counts come from read-only queries of usage metadata in `~/.gemini/antigravity-cli/conversations/*.db`. Weekpace matches response IDs, dates and token counters across the metadata tables. It counts each response once, including thinking tokens already in output. The optional `conversation_summaries.db` supplies a working folder when a single local workspace is known. The reader does not query message bodies. The [local storage format](https://github.com/miiiiiiich/agent-walker/blob/main/docs/agy.md) is internal to the CLI and may change. Missing or unreadable records can leave gaps in local totals without affecting the account percentages.
 
+## Capacity warnings and moved reset estimates
+
+With a fresh reading, a provider card flags the last 24 hours of the current week when at least 25% remains. A short limit at 100%, an expired reading or an unavailable meter suppresses the warning. No notification permissions are needed.
+
+If you enable **Remember weekly checks**, **Folders & weeks** also shows earlier reset estimates. Weekpace compares successive fresh weekly readings from the same source. A drop of at least five percentage points and a reset date moving more than six hours later before the previous estimate passes are recorded together. The drop might reflect a provider adjustment or an account change. It cannot establish how much capacity went unused.
+
+When an earlier estimate is less than a day away with at least 25% remaining, the card flags the change for review. Pace always uses the current estimate. Up to 24 such changes are stored locally for 28 days, including the meter source, dates and percentages. A detected sign-out removes these changes for that provider. Disabling weekly history deletes the records and comparison readings.
+
 ## Remembering completed weeks
 
 **Remember weekly checks** is off by default. If you enable it, Weekpace keeps the latest fresh percentage, observation time and reset time for each supported weekly meter in macOS preferences. It can use a fresh reading already on screen when you enable the setting. It does not perform additional checks. Turning the setting off clears this history and leaves the usual latest reading and settings in place.

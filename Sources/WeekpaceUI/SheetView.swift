@@ -46,6 +46,7 @@ struct SheetView: View {
                         if let r = ui.board.reports.first(where: { $0.provider == p }) {
                             if showingActivity {
                                 if ui.keepWeeks {
+                                    ResetChangeList(changes: ui.resetHistory.changes(for: p, now: r.now))
                                     SavedWeekView(provider: p, checks: ui.weekHistory.finished(p, now: r.now))
                                     Rectangle().fill(Color.rule).frame(height: 1)
                                 }
@@ -82,7 +83,7 @@ struct SheetView: View {
             .onChange(of: ui.automatic) { _, value in if value { ui.refresh() } }
             Rectangle().fill(Color.rule).frame(height: 1)
             Toggle(isOn: $ui.keepWeeks) {
-                setting("Remember weekly checks", "Save four weeks of last seen percentages on this Mac. Find them in Folders & weeks. Turning this off clears the history.")
+                setting("Remember weekly checks", "Save four weeks of percentages and changed reset estimates on this Mac. Find them in Folders & weeks. Turning this off clears the history.")
             }
             Rectangle().fill(Color.rule).frame(height: 1)
             HStack(alignment: .top, spacing: 12) {
@@ -163,6 +164,14 @@ struct SheetView: View {
                 UsageTrack(used: meter.used, expected: pace.expected, provider: p, height: 9)
                 pair("Remaining", "\(Display.percent(pace.remaining, for: p)) · \(Display.left(meter.reset.timeIntervalSince(r.now)))")
                 pair("Resets locally", Display.when(meter.reset))
+                if let warning = ui.resetHistory.warning(r) {
+                    let message = warning == .finalDay
+                        ? "At least a quarter of the weekly allowance remains with a day or less to go."
+                        : "An earlier estimate pointed to the next 24 hours. The provider now shows a later date. Only the current estimate is used for pace."
+                    Label(message, systemImage: "clock.badge.exclamationmark")
+                        .font(.system(size: 12)).foregroundStyle(Color.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let note = ui.board.change(for: r) {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "clock.arrow.circlepath").foregroundStyle(p.textColor)
