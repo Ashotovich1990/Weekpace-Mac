@@ -28,20 +28,29 @@ struct QuickView: View {
                             Text(r.provider.rawValue).font(.system(size: 14, weight: .semibold))
                             if r.stale { Text("Last known").font(.caption).foregroundStyle(Color.caution) }
                             Spacer()
-                            Text(r.weekly.map { Display.percent($0.used, for: r.provider) + " used" } ?? "—")
+                            Text(r.weekly.map { Display.percent($0.used, for: r.provider) + " used this week" } ?? "—")
                                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                         }
                         if let meter = r.weekly, let pace = r.pace {
                             UsageTrack(used: meter.used, expected: pace.expected, provider: r.provider, height: 8)
                         }
-                        HStack {
-                            let available = ui.board.loaded && !ui.board.missing.contains(r.provider)
-                            Text(available ? "\(Display.number(r.tokens.total)) tokens" : "—")
-                            Spacer()
-                            if let meter = r.weekly {
-                                Text("Resets in " + Display.left(meter.reset.timeIntervalSince(r.now)))
-                            } else { Text("Last 7 days") }
-                        }.foregroundStyle(Color.secondaryInk).font(.system(size: 12))
+                        if let session = r.sessionWarning {
+                            HStack {
+                                Text(Display.sessionBalance(session, for: r.provider))
+                                Spacer()
+                                Text("Resets " + Display.resetTime(session.reset))
+                            }.foregroundStyle(Color.caution).font(.system(size: 12, weight: .semibold))
+                                .lineLimit(1).minimumScaleFactor(0.85)
+                        } else {
+                            HStack {
+                                let available = ui.board.loaded && !ui.board.missing.contains(r.provider)
+                                Text(available ? "\(Display.number(r.tokens.total)) tokens" : "—")
+                                Spacer()
+                                if let meter = r.weekly {
+                                    Text("Resets in " + Display.left(meter.reset.timeIntervalSince(r.now)))
+                                } else { Text("Last 7 days") }
+                            }.foregroundStyle(Color.secondaryInk).font(.system(size: 12))
+                        }
                     }.frame(maxHeight: .infinity).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }

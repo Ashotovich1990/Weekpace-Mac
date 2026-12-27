@@ -114,3 +114,20 @@ func pacePreview(_ points: Double, minutes: Int, previous: Board? = nil) -> Boar
     #expect(readings[.claude]?.weekly?.used == 59)
     #expect(preferences.persistentDomain(forName: key)?.keys.sorted() == ["latest"])
 }
+
+@Test func sessionSummaryShowsRemainingAndOwnResetWithoutRoundingToZero() {
+    let now = Date(timeIntervalSince1970: 1_793_400_000)
+    let reset = now.addingTimeInterval(7200)
+    func report(_ used: Double) -> Report {
+        Report(.gemini, now: now, live: Reading(.geminiCLI, now,
+            Meter("Weekly", 59.8, now.addingTimeInterval(250000)),
+            extras: [Meter("5-hour", used, reset, seconds: 18000)]))
+    }
+    let near = Display.limitSummary(report(99.4545))
+    #expect(near.contains("weekly"))
+    #expect(near.contains("5h"))
+    #expect(near.contains(0.55.formatted() + "% left"))
+    #expect(near.contains(Display.time(reset)))
+    #expect(!near.contains("reached"))
+    #expect(Display.limitSummary(report(100)).contains("5h limit reached"))
+}

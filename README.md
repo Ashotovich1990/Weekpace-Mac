@@ -69,7 +69,7 @@ If a tool works in Terminal but Weekpace says **CLI not found**, check the [supp
 <img align="right" width="262" src="docs/images/Menu.png" alt="Weekpace menu bar popover with example usage percentages">
 
 - **Follow the tick.** It marks how much of the week has passed. The 24-hour target spreads the rest of the allowance over the remaining time.
-- **Check short limits before a long task.** Weekpace ranks plans by unused weekly percentage points per hour until reset. A nearly full plan can rank first if its reset is close.
+- **Check short limits before a long task.** Weekpace ranks plans by unused weekly percentage points per hour until reset. At 10% or less left in a short session, the dashboard and menu show its balance and reset separately. Weekpace skips that plan in recommendations until the warning clears. A low balance can be too small for the next request.
 - **Open a plan.** Compare the five-hour limit, model limits and recent pace when available. If a reading drops, check whether the reset time changed.
 - **Explore local usage.** Filter by provider, exclude cache reads or show output only. Choose **Folders & weeks** to see where the tokens went.
 - **Close the window.** The menu bar stays active, with a thin bar and the same tick for each plan. Press ⌘R to refresh or ⌘, for Settings.
