@@ -56,6 +56,21 @@ enum Display {
         if value < 100 && value >= 99.95 { return ">99%" }
         return value.formatted(.number.precision(.fractionLength(0...1))) + "%"
     }
+    static func sessionLabel(_ meter: Meter) -> String {
+        meter.name == "5-hour" ? "5h" : meter.name
+    }
+    static func sessionBalance(_ meter: Meter, for provider: Provider) -> String {
+        let label = sessionLabel(meter)
+        if meter.used >= 100 { return "\(label) limit reached" }
+        return "\(label) · \(percent(100 - meter.used, for: provider)) left"
+    }
+    static func limitSummary(_ report: Report) -> String {
+        let weekly = report.weekly.map { percent($0.used, for: report.provider) + " used of weekly limit" }
+            ?? "Limit unavailable"
+        if report.stale { return weekly + " (last known)" }
+        guard let meter = report.sessionWarning else { return weekly }
+        return weekly + ", " + sessionBalance(meter, for: report.provider) + ", resets " + when(meter.reset)
+    }
     static func changeTitle(_ change: RecentPace.Change) -> String {
         switch change.kind {
         case .sameReset: "Lower reading"
@@ -78,6 +93,9 @@ enum Display {
     }
     static func when(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + " · " + time(date)
+    }
+    static func resetTime(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated)) + " · " + time(date)
     }
     static func time(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)

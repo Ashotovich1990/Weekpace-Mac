@@ -74,10 +74,18 @@ public struct Report: Identifiable {
         let target = pace.remaining / hours
         return target.isFinite ? target : nil
     }
+    /// A low session balance can interrupt work before the reported balance reaches zero.
+    /// A model-specific week does not constrain the whole account.
+    public var sessionWarning: Meter? {
+        guard !stale else { return nil }
+        return extras.filter { $0.seconds < 86400 && $0.used >= 90 }.max { $0.used < $1.used }
+    }
+
     /// The plan with the highest usable hourly target. Model caps are independent.
     public static func priority(_ reports: [Report]) -> Provider? {
         reports.compactMap { report -> (Provider, Double)? in
-            report.hourlyTarget.map { (report.provider, $0) }
+            guard report.sessionWarning == nil else { return nil }
+            return report.hourlyTarget.map { (report.provider, $0) }
         }.max { $0.1 < $1.1 }?.0
     }
 }

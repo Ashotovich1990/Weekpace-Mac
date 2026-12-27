@@ -78,7 +78,7 @@ struct Overview: View {
                 Text("\(Display.percent(pace.remaining, for: first)) left before \(w.reset.formatted(.dateTime.weekday(.wide)))’s reset")
                     .foregroundStyle(Color.secondaryInk)
             }.lineLimit(1).font(.system(size: 13))
-                .help("This plan has the most weekly allowance left per hour until reset.")
+                .help("This plan has the most weekly allowance left per hour among plans without a low session warning.")
         } else if !ui.busy && board.allWeeklyLimitsReached {
             Label("All weekly limits reached", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(Color.positive).fontWeight(.medium)
@@ -119,10 +119,13 @@ private struct PlanCard: View {
                     ProviderSymbol(provider: p, size: 28)
                     Text(p.rawValue).font(.system(size: 17, weight: .semibold))
                     Spacer(minLength: 2)
-                    if report.stale && report.weekly != nil {
+                    if report.stale {
                         SmallPill(text: "Last known", tint: .caution)
+                    } else if let session = report.sessionWarning {
+                        SmallPill(text: Display.sessionBalance(session, for: p), tint: .caution)
+                            .help(Display.limitSummary(report))
                     } else if let extra = report.extras.max(by: { $0.used < $1.used }) {
-                        let label = extra.name == "5-hour" ? "5h" : extra.name
+                        let label = Display.sessionLabel(extra)
                         SmallPill(text: "\(label) \(Display.percent(extra.used, for: p))", tint: extra.used >= 90 ? .caution : .secondaryInk)
                             .help("\(extra.name) · \(Display.percent(extra.used, for: p)) used · resets \(Display.when(extra.reset))")
                     } else if let week = report.weekly {
@@ -143,7 +146,7 @@ private struct PlanCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .accessibilityLabel("\(p.rawValue), \(report.weekly.map { Display.percent($0.used, for: p) + " used" } ?? "No limit data"), \(tokens) local tokens")
+        .accessibilityLabel("\(p.rawValue), \(Display.limitSummary(report)), \(tokens) local tokens")
         .accessibilityHint("Show usage details")
     }
     @ViewBuilder private func usage(_ w: Meter, _ pace: Pace) -> some View {
@@ -167,10 +170,13 @@ private struct PlanCard: View {
             let points = Int(abs(diff).rounded())
             if report.stale, let date = report.reading?.observed {
                 Text("Checked \(Display.age(date, now: report.now))").foregroundStyle(Color.caution)
+            } else if let session = report.sessionWarning {
+                Label(session.used >= 100 ? "Limit reached" : "Near \(Display.sessionLabel(session)) limit",
+                      systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.caution)
             } else if report.blocked {
                 Text("Short limit reached").foregroundStyle(Color.caution)
             } else if w.used >= 100 {
-                Text("Limit reached").foregroundStyle(p.textColor)
+                Text("Weekly limit reached").foregroundStyle(p.textColor)
             } else if let notice = ui.resetHistory.warning(report) {
                 Text(notice == .finalDay ? "25%+ left on final day" : "Reset estimate moved")
                     .foregroundStyle(Color.caution)
@@ -184,7 +190,10 @@ private struct PlanCard: View {
                 Text("\(points) pts \(diff > 0 ? "ahead of" : "behind") pace").foregroundStyle(p.textColor)
             }
             Spacer()
-            if report.extras.isEmpty {
+            if let session = report.sessionWarning {
+                Text("Resets in \(Display.left(session.reset.timeIntervalSince(report.now)))")
+                    .foregroundStyle(Color.caution)
+            } else if report.extras.isEmpty {
                 Text("\(Display.percent(pace.expected)) elapsed").foregroundStyle(Color.secondaryInk)
             } else {
                 Text("\(Display.left(w.reset.timeIntervalSince(report.now))) left").foregroundStyle(Color.secondaryInk)
@@ -196,9 +205,13 @@ private struct PlanCard: View {
         VStack(spacing: 10) {
             let finalDay = w.reset.timeIntervalSince(report.now) <= 86400
             let label = finalDay ? "By reset" : "24h target"
-            row("scope", label, Display.target(report, compact: true))
-                .help("The target spreads remaining usage evenly until reset. On the last day, pts/h means percentage points per hour.")
-            row("calendar", "Resets", Display.when(w.reset))
+            if let session = report.sessionWarning {
+                row("clock", "\(Display.sessionLabel(session)) reset", Display.resetTime(session.reset))
+            } else {
+                row("scope", label, Display.target(report, compact: true))
+                    .help("The target spreads remaining usage evenly until reset. On the last day, pts/h means percentage points per hour.")
+            }
+            row("calendar", "Weekly reset", Display.resetTime(w.reset)).help(Display.when(w.reset))
         }
     }
     private func row(_ symbol: String, _ label: String, _ value: String) -> some View {
@@ -219,8 +232,12 @@ private struct PlanCard: View {
             Spacer()
             Label(ui.checking.contains(p) ? "Checking weekly limit…" : "Weekly limit unavailable", systemImage: "clock")
                 .fontWeight(.medium)
-            Text(ui.checking.contains(p) ? "Using the signed-in CLI." : Display.issue(report.issue, provider: p))
-                .foregroundStyle(Color.secondaryInk).font(.system(size: 12.5)).lineLimit(2)
+            if let session = report.sessionWarning {
+                row("clock", "\(Display.sessionLabel(session)) reset", Display.resetTime(session.reset))
+            } else {
+                Text(ui.checking.contains(p) ? "Using the signed-in CLI." : Display.issue(report.issue, provider: p))
+                    .foregroundStyle(Color.secondaryInk).font(.system(size: 12.5)).lineLimit(2)
+            }
         }.frame(maxHeight: .infinity, alignment: .leading)
     }
 }

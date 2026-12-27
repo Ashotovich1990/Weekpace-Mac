@@ -86,6 +86,11 @@ extension NativeWindowTests {
         ui.board = Board(now: time, data: scan, live: [.gemini: close],
                          issues: [.codex: .unavailable, .claude: .signedOut])
         try capture(Overview(ui: ui), name: "AlmostFull", size: CGSize(width: 836, height: 698))
+        let low = Reading(.geminiCLI, time, Meter("Weekly", 59.8, time.addingTimeInterval(250000)),
+                          extras: [Meter("5-hour", 99.4545, time.addingTimeInterval(7200), seconds: 18000)])
+        ui.board = Board(now: time, data: scan, live: [.gemini: low])
+        try capture(Overview(ui: ui), name: "SessionWarning", size: CGSize(width: 836, height: 698))
+        try capture(QuickView(ui: ui, open: {}), name: "SessionMenu", size: QuickView.size(for: 3))
         let weekly = Meter("Weekly", 12, time.addingTimeInterval(594000))
         let prior = Reading(.codexCLI, time.addingTimeInterval(-3600), Meter("Weekly", 64, weekly.reset))
         let old = Board(now: prior.observed, data: scan, live: [.codex: prior])

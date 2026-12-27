@@ -92,8 +92,7 @@ import WeekpaceCore
             return
         }
         let summary = ui.board.reports.map { r in
-            r.provider.rawValue + "  " + (r.weekly.map { Display.percent($0.used, for: r.provider) + " used" } ?? "Limit unavailable")
-                + (r.stale ? " (last known)" : "")
+            r.provider.rawValue + "  " + Display.limitSummary(r)
         }.joined(separator: "\n")
         button.toolTip = summary
         button.setAccessibilityLabel("Weekpace. " + summary)

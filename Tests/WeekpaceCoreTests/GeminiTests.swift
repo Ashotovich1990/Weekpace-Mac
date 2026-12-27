@@ -81,3 +81,31 @@ private let short = #"{"id":"gemini-5h","window":"5h","remaining_fraction":0.625
     #expect(saved.finished(.codex, now: end).isEmpty)
     #expect(saved.finished(.claude, now: end).isEmpty)
 }
+
+@Test func tightSessionPausesRecommendationsWithoutExhaustingTheWeek() throws {
+    for fraction in ["0.1", "0.005455", "0"] {
+        let session = short.replacingOccurrences(of: "0.625", with: fraction)
+        let reading = try Gemini.parse(payload("\(session),\(weekly)"), now: checked)
+        let r = Report(.gemini, now: checked, live: reading)
+        #expect(r.sessionWarning != nil)
+        #expect(r.pace?.remaining == 87.5)
+        #expect(r.blocked == (fraction == "0"))
+        #expect(Report.priority([r]) == nil)
+        let open = Report(.codex, now: checked, live: Reading(.codexCLI, checked, reading.weekly))
+        #expect(Report.priority([r, open]) == .codex)
+    }
+}
+
+@Test func sessionWarningIgnoresModelWeeksExpiredAndStaleLimits() {
+    let reset = checked.addingTimeInterval(1800)
+    func report(_ used: Double, at now: Date = checked, age: Double = 0) -> Report {
+        Report(.claude, now: now, live: Reading(.claudeCLI, now.addingTimeInterval(-age),
+            Meter("Weekly", 40, checked.addingTimeInterval(86400)), extras: [
+                Meter("Fable", 100, reset), Meter("5-hour", used, reset, seconds: 18000)]))
+    }
+    #expect(report(98).sessionWarning?.name == "5-hour")
+    #expect(report(98, age: 1801).sessionWarning == nil)
+    #expect(report(98, at: reset.addingTimeInterval(1)).sessionWarning == nil)
+    #expect(report(89.99).sessionWarning == nil)
+    #expect(Report.priority([report(89.99)]) == .claude)
+}
