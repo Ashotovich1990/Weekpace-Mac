@@ -73,6 +73,29 @@ import Foundation
     let year = "Current week\n██ 70% used\nResets Jan 2, 13:30 (UTC)"
     #expect(Claude.parse(year, now: instant("2026-12-31T02:00:00Z"))?.weekly?.reset == instant("2027-01-02T13:30:00Z"))
 }
+/// Claude Code adds the year when the next reset falls in a different one.
+@Test func claudeReadsAResetDateThatIncludesTheYear() throws {
+    let afterReset = instant("2026-12-28T01:23:00Z")
+    let nextWeek = instant("2027-01-04T01:00:00Z")
+    let panel = """
+        Current week (all models) · Up to 2x
+        0% used
+        Resets Jan 3, 2027 at 5pm (America/Los_Angeles)
+        Up to 2x usage until Jan 3, 4pm PT · Terms apply: clau.de/2x-terms
+        Current week (Fable)
+        0% used
+        Resets Jan 3, 2027 at 5pm (America/Los_Angeles)
+        """
+    let reading = try #require(Claude.parse(panel, now: afterReset))
+    #expect(reading.weekly == Meter("All models", 0, nextWeek))
+    #expect(reading.extras == [Meter("Fable", 0, nextWeek)])
+    for label in ["Jan 3 2027 at 5pm", "Jan 3, 2027, 5:00 PM", "Jan 3, 2027 17:00"] {
+        let screen = "Current week\n4% used\nResets \(label) (America/Los_Angeles)"
+        #expect(Claude.parse(screen, now: afterReset)?.weekly?.reset == nextWeek)
+    }
+    // A date in another year is not the next reset, even when its month and day match.
+    #expect(Claude.parse(panel.replacingOccurrences(of: "2027", with: "2028"), now: afterReset) == nil)
+}
 @Test func neverInventAnOverallLimitOrAcceptStaleAndUnfinishedPanels() {
     let model = "Current week (Opus)\n76% used\nResets Dec 13 at 5pm (America/Los_Angeles)"
     #expect(Claude.parse(model, now: now)?.weekly == nil)

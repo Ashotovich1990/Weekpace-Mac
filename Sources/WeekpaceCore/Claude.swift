@@ -74,21 +74,23 @@ public enum Claude {
     }
 
     private static func resetTime(_ line: String, now: Date, duration: TimeInterval) -> Date? {
-        let pattern = #"^Resets?\s+(?:(?:on\s+)?([a-z]{3,9})(?:\s+(\d{1,2})(?=[,\s]))?,?\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(([^)]+)\))?(?:\s*[·•].*)?$"#
-        guard let parts = line.captures(pattern), var hour = Int(parts[3]),
-              let minute = Int(parts[4].isEmpty ? "0" : parts[4]), minute < 60 else { return nil }
-        if !parts[5].isEmpty {
+        // Claude adds the year to the date when the next reset falls in a different one.
+        let pattern = #"^Resets?\s+(?:(?:on\s+)?([a-z]{3,9})(?:\s+(\d{1,2})(?=[,\s])(?:,?\s+(\d{4})(?=[,\s]))?)?,?\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(([^)]+)\))?(?:\s*[·•].*)?$"#
+        guard let parts = line.captures(pattern), var hour = Int(parts[4]),
+              let minute = Int(parts[5].isEmpty ? "0" : parts[5]), minute < 60 else { return nil }
+        if !parts[6].isEmpty {
             guard (1...12).contains(hour) else { return nil }
-            hour = hour % 12 + (parts[5].lowercased() == "pm" ? 12 : 0)
-        } else if hour > 23 || parts[4].isEmpty { return nil }
+            hour = hour % 12 + (parts[6].lowercased() == "pm" ? 12 : 0)
+        } else if hour > 23 || parts[5].isEmpty { return nil }
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Locale(identifier: "en_US_POSIX")
-        if parts[6].isEmpty { cal.timeZone = .current }
-        else if let zone = TimeZone(identifier: parts[6]) ?? TimeZone(abbreviation: parts[6]) { cal.timeZone = zone }
+        if parts[7].isEmpty { cal.timeZone = .current }
+        else if let zone = TimeZone(identifier: parts[7]) ?? TimeZone(abbreviation: parts[7]) { cal.timeZone = zone }
         else { return nil }
         let dateLabel = parts[1].lowercased()
         let word = dateLabel.prefix(3)
         let day = Int(parts[2])
+        let year = Int(parts[3])
         // Resolve an omitted year or weekday against the small set of valid future dates.
         for offset in 0...8 {
             guard let date = cal.date(byAdding: .day, value: offset, to: now) else { continue }
@@ -98,7 +100,8 @@ public enum Claude {
                 guard offset == 1 else { continue }
             } else if let day {
                 guard cal.shortMonthSymbols[cal.component(.month, from: date)-1].lowercased() == word,
-                      cal.component(.day, from: date) == day else { continue }
+                      cal.component(.day, from: date) == day,
+                      year == nil || cal.component(.year, from: date) == year else { continue }
             } else if !word.isEmpty {
                 guard cal.shortWeekdaySymbols[cal.component(.weekday, from: date)-1].lowercased() == word else { continue }
             }
