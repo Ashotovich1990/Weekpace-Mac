@@ -9,12 +9,12 @@ Weekpace is a native Mac app for people who use Codex, Claude Code or Gemini thr
 Paste this into Codex, Claude Code or another agent with terminal access **on your Mac**.
 
 ```text
-Install Weekpace 1.6.0 Beta 4 on this Mac. Use the verified agent guide linked at
-https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.4
+Install Weekpace on this Mac. Follow the instructions at
+https://raw.githubusercontent.com/Ashotovich1990/Weekpace-Mac/e0c65b00efa8449430201143cc67a332ad840a85/AGENTS.md
 Verify the download, build and open the app, then let me choose my providers and sign in.
 ```
 
-The [release](https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.4) includes a verified install guide for macOS 14 or later and Swift 6. You can also [build from this checkout](#install-the-source-beta).
+The [agent guide](AGENTS.md) checks the release ZIP and installs Weekpace in `~/Applications`. You need macOS 14 or later and Swift 6. You can also [install it yourself](#install-the-source-beta).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/DashboardDark.png">
@@ -27,15 +27,28 @@ _Example data. In this dashboard Claude has 52% left and resets in 32 hours. Wee
 
 You’ll need **macOS 14 or newer** and **Swift 6**. If the [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) are missing, run `xcode-select --install` in Terminal and complete the macOS dialog first.
 
-1. Get the named source ZIP from the [Beta 4 release](https://github.com/Ashotovich1990/Weekpace-Mac/releases/tag/v1.6.0-beta.4). Compare its SHA-256 with the release notes before extracting it. GitHub’s automatic archives have different checksums.
-2. Quit Weekpace with ⌘Q. In Terminal, change to the verified source folder containing `Package.swift`.
-3. Run the block below. It builds and verifies a locally signed app, then opens it. It keeps a newer installation in place.
+1. Quit any running copy of Weekpace with ⌘Q.
+2. Copy the [install block](AGENTS.md#install-and-verify) into Terminal and press Return. It checks the ZIP's SHA-256 checksum, builds the app on your Mac and verifies the locally signed bundle. It keeps a newer installation in place.
+3. When you see **Verified Weekpace**, open the app.
 
 ```sh
-Scripts/install.sh && Scripts/check-bundle.sh "$HOME/Applications/Weekpace.app" && open "$HOME/Applications/Weekpace.app"
+open "$HOME/Applications/Weekpace.app"
 ```
 
-Repeat the steps with a new release to upgrade. Weekpace keeps your settings and saved readings. No administrator access or third-party Swift packages are required. This beta has no notarized binary.
+Repeat the steps to upgrade. Weekpace keeps your settings and saved readings. No administrator access or third-party Swift packages are required. This beta has no notarized binary.
+
+<details>
+<summary>Inspect the source or build from a clone</summary>
+
+[Download the 1.6.0 Beta 4 source ZIP](https://github.com/Ashotovich1990/Weekpace-Mac/releases/download/v1.6.0-beta.4/Weekpace-1.6.0-beta.4-source.zip). To verify this exact asset, run the following in the download folder and look for `OK`.
+
+```sh
+printf '%s  %s\n' 'ee77a35e0fff671bf7c463e5a8ab0cdc97b152ea2ea3706fb864282e86a0922c' 'Weekpace-1.6.0-beta.4-source.zip' | shasum -a 256 -c -
+```
+
+GitHub's automatic archives have different checksums. To build from a current clone instead, run `Scripts/install.sh` at the repository root. Use the install block above for upgrades. The Beta 4 installer checks the existing build before replacing it.
+
+</details>
 
 ## Choose your providers
 
